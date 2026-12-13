@@ -11,6 +11,12 @@
       "email": "email@gmail.com",
       "password": "passss",
       "id": 2
+    },
+    {
+      "fullName": "User3",
+      "email": "email3@gmail.com",
+      "password": "passss",
+      "id": 3
     }
   ],
   "budgets": [

@@ -2,6 +2,7 @@
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../services/auth';
+import { map } from 'rxjs';
 
 @Component({
   selector: 'app-layout',
@@ -22,7 +23,9 @@ export class Layout {
   ];
 
   constructor(private authService: AuthService, private router: Router) {
-    this.currentUser$ = this.authService.currentUser$;
+    this.currentUser$ = this.authService.currentUser$.pipe(
+      map((user) => user ? (user.fullName || user.name || user.email) : null)
+    );
   }
 
   logout() {

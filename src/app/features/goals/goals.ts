@@ -85,7 +85,7 @@ export class Goals implements OnInit, OnDestroy {
     });
   }
 
-  addContribution(id: number, amount: number | string): void {
+  addContribution(id: any, amount: number | string): void {
     const goal = this.goals.find((g) => g.id === id);
     if (goal) {
       this.contribute(goal, Number(amount));

@@ -1,92 +1,91 @@
 ﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, of } from 'rxjs';
-import { catchError, map, switchMap, tap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, catchError, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-export interface UserAccount {
-  id: number;
-  fullName: string;
+export interface User {
+  id?: string | number;
+  fullName?: string;
+  name?: string;
   email: string;
-  password: string;
+  password?: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
-export class AuthService {
-  private readonly apiUrl = `${environment.apiUrl}/users`;
-  private readonly sessionKey = 'budgetwise_active_user';
+export interface AuthResult {
+  success: boolean;
+  message?: string;
+}
 
-  private currentUserSubject = new BehaviorSubject<string | null>(this.loadStoredUserName());
-  public currentUser$ = this.currentUserSubject.asObservable();
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly baseUrl = environment.apiUrl.replace(/\/+$/, '');
+  private currentUserSubject = new BehaviorSubject<User | null>(
+    JSON.parse(localStorage.getItem('bw_user') || 'null')
+  );
+  currentUser$ = this.currentUserSubject.asObservable();
 
   constructor(private http: HttpClient) {}
 
-  private loadStoredUserName(): string | null {
-    const raw = sessionStorage.getItem(this.sessionKey);
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed.fullName || parsed.email || null;
-    } catch {
-      return raw;
-    }
+  get currentUser(): User | null {
+    return this.currentUserSubject.value;
   }
 
   isLoggedIn(): boolean {
-    return this.currentUserSubject.value !== null;
+    return !!this.currentUserSubject.value;
   }
 
-  login(email: string, password: string = ''): Observable<boolean> {
-    const query = password
-      ? `${this.apiUrl}?email=${encodeURIComponent(email.trim())}&password=${encodeURIComponent(password)}`
-      : `${this.apiUrl}?email=${encodeURIComponent(email.trim())}`;
+  private toArray(data: Record<string, User> | User[] | null): User[] {
+    if (!data) return [];
+    if (Array.isArray(data)) return data.filter(Boolean);
+    return Object.entries(data).map(([key, val]) => ({ ...val, id: val.id ?? key }));
+  }
 
-    return this.http.get<UserAccount[]>(query).pipe(
-      map((users) => {
-        if (users.length > 0) {
-          const user = users[0];
-          sessionStorage.setItem(this.sessionKey, JSON.stringify(user));
-          this.currentUserSubject.next(user.fullName || user.email);
-          return true;
+  login(email: string, password: string): Observable<AuthResult> {
+    return this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
+      map((raw) => {
+        const users = this.toArray(raw);
+        const found = users.find((u) => u.email === email && u.password === password);
+        if (!found) {
+          return { success: false, message: 'Invalid email or password.' };
         }
-        return false;
+        const normalized: User = { ...found, fullName: found.fullName || found.name };
+        localStorage.setItem('bw_user', JSON.stringify(normalized));
+        this.currentUserSubject.next(normalized);
+        return { success: true };
       }),
-      catchError(() => of(false))
+      catchError((err) => {
+        console.error('Firebase login error:', err);
+        return of({ success: false, message: `Server error: ${err.status || 'Network failed'}` });
+      })
     );
   }
 
-  register(
-    fullName: string,
-    email: string = `${Date.now()}@budgetwise.com`,
-    password: string = '123456'
-  ): Observable<{ success: boolean; message?: string }> {
-    const cleanEmail = email.trim().toLowerCase();
-    return this.http.get<UserAccount[]>(`${this.apiUrl}?email=${encodeURIComponent(cleanEmail)}`).pipe(
-      switchMap((existing) => {
-        if (existing.length > 0) {
-          return of({ success: false, message: 'An account with this email already exists.' });
+  register(fullName: string, email: string, password: string): Observable<AuthResult> {
+    return this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
+      switchMap((raw) => {
+        const users = this.toArray(raw);
+        if (users.some((u) => u.email === email)) {
+          return of({ success: false, message: 'Email is already registered.' });
         }
-        const newUser: Omit<UserAccount, 'id'> = {
-          fullName: fullName.trim(),
-          email: cleanEmail,
-          password
-        };
-        return this.http.post<UserAccount>(this.apiUrl, newUser).pipe(
-          tap((created) => {
-            sessionStorage.setItem(this.sessionKey, JSON.stringify(created));
-            this.currentUserSubject.next(created.fullName);
-          }),
-          map(() => ({ success: true }))
+        const newUser: User = { fullName, name: fullName, email, password };
+        return this.http.post<{ name: string }>(`${this.baseUrl}/users.json`, newUser).pipe(
+          map((res) => {
+            const created: User = { ...newUser, id: res.name };
+            localStorage.setItem('bw_user', JSON.stringify(created));
+            this.currentUserSubject.next(created);
+            return { success: true };
+          })
         );
       }),
-      catchError(() => of({ success: false, message: 'Server error. Make sure json-server is running on port 3000.' }))
+      catchError((err) => {
+        console.error('Firebase register error:', err);
+        return of({ success: false, message: `Server error: ${err.status || 'Network failed'}` });
+      })
     );
   }
 
   logout(): void {
-    sessionStorage.removeItem(this.sessionKey);
+    localStorage.removeItem('bw_user');
     this.currentUserSubject.next(null);
   }
 }

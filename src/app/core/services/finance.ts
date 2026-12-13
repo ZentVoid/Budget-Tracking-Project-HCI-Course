@@ -1,17 +1,17 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, EMPTY } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface BudgetItem {
-  id: number;
+  id: any;
   category: string;
   limit: number;
 }
 
 export interface ExpenseItem {
-  id: number;
+  id: any;
   title: string;
   amount: number;
   category: string;
@@ -21,7 +21,7 @@ export interface ExpenseItem {
 }
 
 export interface IncomeItem {
-  id: number;
+  id: any;
   source: string;
   amount: number;
   date: string;
@@ -29,7 +29,7 @@ export interface IncomeItem {
 }
 
 export interface GoalItem {
-  id: number;
+  id: any;
   title: string;
   targetAmount: number;
   savedAmount: number;
@@ -40,7 +40,7 @@ export interface GoalItem {
   providedIn: 'root'
 })
 export class FinanceService {
-  private readonly baseUrl = environment.apiUrl;
+  private readonly baseUrl = environment.apiUrl.replace(/\/+$/, '');
 
   private budgetsSubject = new BehaviorSubject<BudgetItem[]>([]);
   private expensesSubject = new BehaviorSubject<ExpenseItem[]>([]);
@@ -56,6 +56,18 @@ export class FinanceService {
     this.refreshAll();
   }
 
+  private mapFirebaseList<T extends { id?: any }>(raw: Record<string, T> | T[] | null): T[] {
+      if (!raw) return [];
+      if (Array.isArray(raw)) {
+        return raw.reduce<T[]>((acc, item, idx) => {
+          if (item) {
+            acc.push({ ...item, id: item.id ?? idx });
+          }
+          return acc;
+        }, []);
+      }
+      return Object.entries(raw).map(([key, val]) => ({ ...val, id: key }));
+    }
   refreshAll(): void {
     this.loadBudgets().subscribe();
     this.loadExpenses().subscribe();
@@ -64,25 +76,29 @@ export class FinanceService {
   }
 
   loadBudgets(): Observable<BudgetItem[]> {
-    return this.http.get<BudgetItem[]>(`${this.baseUrl}/budgets`).pipe(
+    return this.http.get<Record<string, BudgetItem> | BudgetItem[] | null>(`${this.baseUrl}/budgets.json`).pipe(
+      map((raw) => this.mapFirebaseList(raw)),
       tap((data) => this.budgetsSubject.next(data))
     );
   }
 
   loadExpenses(): Observable<ExpenseItem[]> {
-    return this.http.get<ExpenseItem[]>(`${this.baseUrl}/expenses`).pipe(
+    return this.http.get<Record<string, ExpenseItem> | ExpenseItem[] | null>(`${this.baseUrl}/expenses.json`).pipe(
+      map((raw) => this.mapFirebaseList(raw)),
       tap((data) => this.expensesSubject.next(data))
     );
   }
 
   loadIncome(): Observable<IncomeItem[]> {
-    return this.http.get<IncomeItem[]>(`${this.baseUrl}/income`).pipe(
+    return this.http.get<Record<string, IncomeItem> | IncomeItem[] | null>(`${this.baseUrl}/income.json`).pipe(
+      map((raw) => this.mapFirebaseList(raw)),
       tap((data) => this.incomeSubject.next(data))
     );
   }
 
   loadGoals(): Observable<GoalItem[]> {
-    return this.http.get<GoalItem[]>(`${this.baseUrl}/goals`).pipe(
+    return this.http.get<Record<string, GoalItem> | GoalItem[] | null>(`${this.baseUrl}/goals.json`).pipe(
+      map((raw) => this.mapFirebaseList(raw)),
       tap((data) => this.goalsSubject.next(data))
     );
   }
@@ -94,13 +110,15 @@ export class FinanceService {
         ? { category: itemOrCategory, limit: Number(limit) }
         : itemOrCategory;
 
-    return this.http.post<BudgetItem>(`${this.baseUrl}/budgets`, payload).pipe(
+    return this.http.post<{ name: string }>(`${this.baseUrl}/budgets.json`, payload).pipe(
+      map((res) => ({ ...payload, id: res.name } as BudgetItem)),
       tap((created) => this.budgetsSubject.next([...this.budgetsSubject.value, created]))
     );
   }
 
   updateBudget(item: BudgetItem): Observable<BudgetItem> {
-    return this.http.put<BudgetItem>(`${this.baseUrl}/budgets/${item.id}`, item).pipe(
+    return this.http.put<BudgetItem>(`${this.baseUrl}/budgets/${item.id}.json`, item).pipe(
+      map(() => item),
       tap((updated) => {
         const list = this.budgetsSubject.value.map((b) => (b.id === updated.id ? updated : b));
         this.budgetsSubject.next(list);
@@ -108,8 +126,8 @@ export class FinanceService {
     );
   }
 
-  deleteBudget(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/budgets/${id}`).pipe(
+  deleteBudget(id: any): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/budgets/${id}.json`).pipe(
       tap(() => {
         this.budgetsSubject.next(this.budgetsSubject.value.filter((b) => b.id !== id));
       })
@@ -118,13 +136,15 @@ export class FinanceService {
 
   // ==================== EXPENSES ====================
   addExpense(item: Omit<ExpenseItem, 'id'>): Observable<ExpenseItem> {
-    return this.http.post<ExpenseItem>(`${this.baseUrl}/expenses`, item).pipe(
+    return this.http.post<{ name: string }>(`${this.baseUrl}/expenses.json`, item).pipe(
+      map((res) => ({ ...item, id: res.name } as ExpenseItem)),
       tap((created) => this.expensesSubject.next([created, ...this.expensesSubject.value]))
     );
   }
 
   updateExpense(item: ExpenseItem): Observable<ExpenseItem> {
-    return this.http.put<ExpenseItem>(`${this.baseUrl}/expenses/${item.id}`, item).pipe(
+    return this.http.put<ExpenseItem>(`${this.baseUrl}/expenses/${item.id}.json`, item).pipe(
+      map(() => item),
       tap((updated) => {
         const list = this.expensesSubject.value.map((e) => (e.id === updated.id ? updated : e));
         this.expensesSubject.next(list);
@@ -132,8 +152,8 @@ export class FinanceService {
     );
   }
 
-  deleteExpense(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/expenses/${id}`).pipe(
+  deleteExpense(id: any): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/expenses/${id}.json`).pipe(
       tap(() => {
         this.expensesSubject.next(this.expensesSubject.value.filter((e) => e.id !== id));
       })
@@ -142,13 +162,15 @@ export class FinanceService {
 
   // ==================== INCOME ====================
   addIncome(item: Omit<IncomeItem, 'id'>): Observable<IncomeItem> {
-    return this.http.post<IncomeItem>(`${this.baseUrl}/income`, item).pipe(
+    return this.http.post<{ name: string }>(`${this.baseUrl}/income.json`, item).pipe(
+      map((res) => ({ ...item, id: res.name } as IncomeItem)),
       tap((created) => this.incomeSubject.next([created, ...this.incomeSubject.value]))
     );
   }
 
   updateIncome(item: IncomeItem): Observable<IncomeItem> {
-    return this.http.put<IncomeItem>(`${this.baseUrl}/income/${item.id}`, item).pipe(
+    return this.http.put<IncomeItem>(`${this.baseUrl}/income/${item.id}.json`, item).pipe(
+      map(() => item),
       tap((updated) => {
         const list = this.incomeSubject.value.map((i) => (i.id === updated.id ? updated : i));
         this.incomeSubject.next(list);
@@ -156,8 +178,8 @@ export class FinanceService {
     );
   }
 
-  deleteIncome(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/income/${id}`).pipe(
+  deleteIncome(id: any): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/income/${id}.json`).pipe(
       tap(() => {
         this.incomeSubject.next(this.incomeSubject.value.filter((i) => i.id !== id));
       })
@@ -166,13 +188,15 @@ export class FinanceService {
 
   // ==================== GOALS ====================
   addGoal(item: Omit<GoalItem, 'id'>): Observable<GoalItem> {
-    return this.http.post<GoalItem>(`${this.baseUrl}/goals`, item).pipe(
+    return this.http.post<{ name: string }>(`${this.baseUrl}/goals.json`, item).pipe(
+      map((res) => ({ ...item, id: res.name } as GoalItem)),
       tap((created) => this.goalsSubject.next([...this.goalsSubject.value, created]))
     );
   }
 
   updateGoal(item: GoalItem): Observable<GoalItem> {
-    return this.http.put<GoalItem>(`${this.baseUrl}/goals/${item.id}`, item).pipe(
+    return this.http.put<GoalItem>(`${this.baseUrl}/goals/${item.id}.json`, item).pipe(
+      map(() => item),
       tap((updated) => {
         const list = this.goalsSubject.value.map((g) => (g.id === updated.id ? updated : g));
         this.goalsSubject.next(list);
@@ -180,11 +204,11 @@ export class FinanceService {
     );
   }
 
-  contributeToGoal(goalOrId: GoalItem | number, amount: number): Observable<GoalItem> {
+  contributeToGoal(goalOrId: GoalItem | any, amount: number): Observable<GoalItem> {
     const goal =
-      typeof goalOrId === 'number'
-        ? this.goalsSubject.value.find((g) => g.id === goalOrId)
-        : goalOrId;
+      typeof goalOrId === 'object' && goalOrId !== null
+        ? goalOrId
+        : this.goalsSubject.value.find((g) => g.id === goalOrId);
 
     if (!goal) return EMPTY;
 
@@ -195,8 +219,8 @@ export class FinanceService {
     return this.updateGoal(updatedGoal);
   }
 
-  deleteGoal(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/goals/${id}`).pipe(
+  deleteGoal(id: any): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/goals/${id}.json`).pipe(
       tap(() => {
         this.goalsSubject.next(this.goalsSubject.value.filter((g) => g.id !== id));
       })
