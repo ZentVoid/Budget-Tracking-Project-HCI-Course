@@ -1,0 +1,41 @@
+.page-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.form-card,
+.table-card {
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.expense-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+
+  h3 { margin: 0; }
+}
+
+.filter-field {
+  width: 220px;
+}
+
+.full-table {
+  width: 100%;
+}
+
+.amount-cell {
+  color: #dc2626;
+  font-weight: 600;
+}

@@ -1,0 +1,11 @@
+﻿.app-container { height: 100vh; }
+.app-sidenav { width: 240px; display: flex; flex-direction: column; background: #ffffff; border-right: 1px solid #e2e8f0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 20px 18px; font-size: 20px; font-weight: 700; color: #1e40af; }
+.active-link { background-color: #eff6ff !important; color: #1e40af !important; font-weight: 600; border-right: 4px solid #1e40af; }
+.sidenav-footer { margin-top: auto; padding: 16px; }
+.logout-btn { width: 100%; }
+.main-content { background-color: #f8fafc; }
+.top-toolbar { position: sticky; top: 0; z-index: 10; }
+.spacer { flex: 1 1 auto; }
+.user-badge { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.page-wrapper { padding: 24px; max-width: 1280px; margin: 0 auto; }

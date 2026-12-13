@@ -1,0 +1,130 @@
+# Project Handoff Prompt: BudgetWise — Budget Tracking Website (HCI / Angular Course Project)
+
+You are continuing development on **BudgetWise**, a Budget Tracking Web Application built with **Angular (NgModule-based, `--standalone=false`)** and **Angular Material (for the Bonus requirement)**.
+
+Please strictly follow the course's Angular lab conventions and complete the remaining backend/HTTP, Edit CRUD, Guard, and deployment tasks without breaking the existing UI/UX or folder structure.
+
+---
+
+## 1. Course & Project Requirements
+
+### General Rules & Lab Conventions (MUST FOLLOW)
+- **Architecture:** NgModule-based (`--standalone=false`), using `AppModule` (`src/app/app-module.ts`) and `AppRoutingModule` (`src/app/app-routing-module.ts`). Every component must have `standalone: false` and be declared in `AppModule`.
+- **Reactive Forms:** Use `ReactiveFormsModule`, `FormBuilder`, `FormGroup`, `Validators`, `[formGroup]`, `formControlName`, `(ngSubmit)`.
+- **Services & RxJS:** Use `@Injectable({ providedIn: 'root' })`, Dependency Injection via `constructor(...)`, `BehaviorSubject`, `.next()`, `.subscribe()`, unsubscribing in `ngOnDestroy()`, and/or the `async` pipe.
+- **Directives & Pipes:** Use `@if` / `*ngIf`, `@for` / `*ngFor`, `[ngClass]`, `[ngStyle]`, and pipes (`currency`, `date`, `uppercase`, `percent`, `number`, `async`).
+- **Routing:** Use `RouterModule.forRoot(routes)`, `<router-outlet>`, `routerLink`, `routerLinkActive`, `Router.navigate()`, child routes (`children: [...]`), wildcard `**`, and Route Guards.
+
+### Graded General Requirements
+1. **UI Prototype:** Axure RP or Figma prototype *(will be matched to the final website by the UI/UX member)*.
+2. **Reactive Forms & Validation:** All user inputs must use Reactive Forms with validation.
+3. **HTTP Requests (`GET`, `POST`, `PUT`, `DELETE`) or Firebase:** Real persistence (not only in-memory/localStorage).
+4. **At least 5 pages** (excluding Auth/Logout) with acceptable UX & UI.
+5. **Well-organized and structured components.**
+6. **Data binding, directives, and pipes.**
+7. **Centralized Services (Dependency Injection)** shared across different components.
+8. **Running on a server successfully** for all functionalities.
+9. **Bonus:** Using a component library (**Angular Material** is already installed and used across all pages).
+
+### Functional Requirements (Budget Tracking Website)
+- **User Registration and Login:** Create accounts, log in, validate credentials, and log out.
+- **Dashboard:** Overview of financial status (income, expenses, remaining budget, savings goals, charts/visuals).
+- **Budget Creation:** Create monthly budgets by category with limits, track spending vs. limit, edit/delete.
+- **Expense Tracking:** Track expenses by category, add new, edit existing, delete, and mark as recurring (with frequency).
+- **Income Tracking:** Track income sources and amounts, add new, edit existing, delete.
+- **Goal Setting:** Set financial goals (target amount, target date), add contributions, track progress, edit/delete.
+- **Reporting:** Income vs. Expenses, Budget Variance (Budgeted vs. Actual), and Savings Progress.
+
+---
+
+## 2. What Has Already Been Built (Current State of `budget-tracker/`)
+
+Note: This workspace uses Angular v21+/v22 `--standalone=false` file naming (files omit `.component` / `.service`, e.g., `layout.ts`, `auth.ts`).
+
+### Styling, Theme & Launcher
+- **Theme:** Angular Material (`Azure/Blue` palette) + SCSS.
+- **Icons:** Google Material Icons `<link>` added in `src/index.html`.
+- **Launcher:** `Run Me.bat` in the project root runs `call ng serve --open` for easy testing.
+
+### Root Module & Routing
+- `src/app/app.html`: Contains `<router-outlet></router-outlet>`.
+- `src/app/app-module.ts`: Declares `App`, `Layout`, `Login`, `Register`, `Dashboard`, `Budgets`, `Expenses`, `Income`, `Goals`, `Reports`, `SummaryCard`. Imports `BrowserModule`, `AppRoutingModule`, `ReactiveFormsModule`, and Angular Material modules (`MatSidenavModule`, `MatToolbarModule`, `MatButtonModule`, `MatIconModule`, `MatListModule`, `MatCardModule`, `MatFormFieldModule`, `MatInputModule`, `MatSnackBarModule`, `MatTableModule`, `MatSelectModule`, `MatProgressBarModule`, `MatChipsModule`, `MatSlideToggleModule`, `MatTabsModule`, `MatDividerModule`).
+- `src/app/app-routing-module.ts`:
+  - `''` -> redirects to `'login'`
+  - `'login'` -> `Login`
+  - `'register'` -> `Register`
+  - `''` (`Layout` shell) with `children`: `'dashboard'`, `'budgets'`, `'expenses'`, `'income'`, `'goals'`, `'reports'`
+  - `'**'` -> redirects to `'login'`
+
+### Centralized Services (`src/app/core/services/`)
+- `src/app/core/services/auth.ts` (`AuthService`):
+  - Uses `BehaviorSubject` (`currentUser$`) + `localStorage` (`budget_users`, `budget_user`).
+  - Pre-seeded test account for supervisor: **Email:** `supervisor@budgetwise.com`, **Password:** `123456`.
+  - Methods: `login(email, password): boolean`, `register(fullName, email, password): boolean` (checks duplicate email), `logout()`.
+- `src/app/core/services/finance.ts` (`FinanceService`):
+  - Exports interfaces: `BudgetItem`, `ExpenseItem`, `IncomeItem`, `GoalItem`.
+  - Holds 4 `BehaviorSubject` streams with seeded sample data: `budgets$`, `expenses$`, `income$`, `goals$`.
+  - Currently supports in-memory CRUD: `addBudget`, `deleteBudget`, `addExpense`, `deleteExpense`, `addIncome`, `deleteIncome`, `addGoal`, `contributeToGoal`, `deleteGoal`.
+
+### Layout & Shared Components
+- `src/app/core/layout/layout.ts` / `.html` / `.scss` (`Layout`):
+  - `mat-sidenav-container` with persistent left sidebar (`navItems` rendered via `@for`, `routerLink`, `routerLinkActive="active-link"`), Logout button, sticky top `mat-toolbar` showing `{{ (currentUser$ | async) || 'User' }}`, and nested `<router-outlet>`.
+- `src/app/shared/summary-card/summary-card.ts` / `.html` / `.scss` (`SummaryCard`):
+  - Uses `@Input()` (`title`, `amount`, `icon`, `accentColor`, `isPercent`), `[ngStyle]`, `currency` and `number` pipes.
+
+### Implemented Pages (`src/app/features/`) — 6 Core Pages + 2 Auth Pages
+1. **Login (`features/auth/login/`):** `FormBuilder` Reactive Form (`required`, `email`, `minLength(6)`), password visibility toggle, inline `<mat-error>`, invalid credential error message, `MatSnackBar`, navigates to `/dashboard`.
+2. **Register (`features/auth/register/`):** `FormBuilder` Reactive Form (`fullName`, `email`, `password`, `confirmPassword`), custom `passwordMatchValidator`, duplicate email error handling, `MatSnackBar`, navigates to `/dashboard`.
+3. **Dashboard (`features/dashboard/`):** Subscribes to all 4 `FinanceService` streams (with `ngOnDestroy` cleanup), 4 `<app-summary-card>` KPIs (Total Income, Total Expenses, Remaining Budget, Goals Progress), Income vs. Expenses progress comparison + Net Balance (`[ngStyle]`), Active Savings Goals progress bars, Recent Expenses list (`uppercase`, `date:'shortDate'`, `currency` pipes).
+4. **Budgets (`features/budgets/`):** `FormBuilder` Reactive Form to add category budgets (`required`, `min(1)`), calculates live spent amount per category from `expenses$`, uses `[ngClass]` (`on-track` green `<80%`, `near-limit` amber `80-99%`, `over-budget` red `>=100%`), `mat-progress-bar`, delete button.
+5. **Expenses (`features/expenses/`):** `FormBuilder` Reactive Form (`title`, `amount`, `category`, `date`, `recurring` `mat-slide-toggle`, conditional `frequency` dropdown shown via `@if`), category filter `mat-select` (`selectionChange`), `mat-table` with `date`, `uppercase` `mat-chip`, `currency`, delete button.
+6. **Income (`features/income/`):** Green Total Monthly Income banner, `FormBuilder` Reactive Form (`source`, `amount`, `date`, `notes`), `mat-table` with `date`, `currency`, delete button.
+7. **Savings Goals (`features/goals/`):** `FormBuilder` Reactive Form (`title`, `targetAmount`, `savedAmount`, `targetDate`), goal cards grid, `[ngClass]` `'goal-complete'` highlight, `mat-progress-bar`, `+$100` quick contribution + custom amount input, delete button.
+8. **Reports (`features/reports/`):** `mat-tab-group` with 3 tabs:
+   - *Income vs. Expenses* (KPIs + Net Savings `[ngStyle]` + Savings Rate `percent` pipe)
+   - *Budget Variance* (`mat-table` with Budgeted, Actual, Variance `[ngClass]`, Status chip)
+   - *Savings Progress* (Goal bars + `percent` pipe)
+   - Print / Export PDF button (`window.print()`).
+
+---
+
+## 3. What Is Still Remaining (Tasks To Implement Next)
+
+Please implement the following remaining requirements carefully, keeping the exact existing Angular Material UI and `--standalone=false` module architecture:
+
+### A. HTTP Requests (`GET`, `POST`, `PUT`, `DELETE`) OR Firebase (Requirement 3)
+- Currently `FinanceService` and `AuthService` use in-memory arrays / `localStorage`.
+- Connect the app to **either**:
+  1. A REST backend (e.g., `json-server` / Node+Express / deployed API) using Angular's `HttpClient` (`provideHttpClient()` or `HttpClientModule` in `AppModule`) with explicit `get`, `post`, `put`, and `delete` calls inside `FinanceService` (and `AuthService`), refreshing the `BehaviorSubject`s after mutations; **OR**
+  2. **Firebase** (Firestore + Firebase Auth) with full CRUD operations.
+- Keep `supervisor@budgetwise.com` / `123456` working as a valid test account for grading, along with Register creating new users.
+
+### B. Full Edit (`PUT` / Update) Functionality on UI Pages
+- Currently, **Budgets**, **Expenses**, **Income**, and **Goals** support **Create (`POST`)** and **Delete (`DELETE`)**, but **Edit (`PUT`)** is not yet implemented in the UI.
+- Add an **Edit (`edit` `mat-icon`)** button to each row/card in:
+  - `Budgets` (edit monthly limit/category)
+  - `Expenses` (edit title, amount, category, date, recurring/frequency)
+  - `Income` (edit source, amount, date, notes)
+  - `Goals` (edit title, targetAmount, savedAmount, targetDate)
+- Reuse the existing Reactive Forms (or open a `MatDialog` edit modal after importing `MatDialogModule`) and call `updateBudget`, `updateExpense`, `updateIncome`, `updateGoal` (`PUT`) in `FinanceService`.
+
+### C. Route Protection (`AuthGuard`)
+- Create an `AuthGuard` (`src/app/core/guards/auth-guard.ts`) that checks if a user is logged in via `AuthService`, redirects to `/login` if not authenticated, and attach it (`canActivate`) to the `Layout` route in `src/app/app-routing-module.ts`.
+
+### D. Optional Enhancements for Stronger Grading
+1. **Charts (Dashboard & Reports):** Optionally integrate `chart.js` / `ng2-charts` (e.g., Income vs. Expenses bar chart and Expenses by Category donut chart) while keeping the existing Angular Material cards.
+2. **Custom Pipe & Custom Attribute Directive:** Add at least 1 custom pipe (e.g., `BudgetVariancePipe` or `FilterByDatePipe`) and/or 1 custom attribute directive (e.g., `appHighlightOverBudget`) declared in `AppModule` to further showcase Requirement 6.
+3. **Date-Range Filtering:** Add start/end date filtering on **Expenses** and **Reports**.
+
+### E. Server Deployment (Requirement 8)
+- Deploy both the Angular production build (`ng build`) and the backend/JSON API (or Firebase Hosting + Firestore) to a live server so all features (`login`, `register`, `GET/POST/PUT/DELETE`, `dashboard`, `reports`) work online without errors.
+
+### F. UI Prototype Matching (Requirement 1 — Handled by UI/UX Lead)
+- After all pages and edit modals are finalized, create the matching **Figma** (or Axure RP) interactive prototype screens so the prototype matches the final live website 1:1.
+
+---
+
+## 4. Coding Rules for Your Response
+- Always inspect/provide code matching `--standalone=false` (`standalone: false` in `@Component`, declared in `src/app/app-module.ts`).
+- Keep all Windows commands compatible with Command Prompt (`cmd`) or `powershell -NoProfile` so beginners on the team can run them easily.
+- Explain clearly which files changed and how to test every new feature (`GET`, `POST`, `PUT`, `DELETE`, `AuthGuard`, and deployment).

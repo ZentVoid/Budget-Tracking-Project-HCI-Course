@@ -1,0 +1,99 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "fullName": "Course Supervisor",
+      "email": "supervisor@budgetwise.com",
+      "password": "123456"
+    },
+    {
+      "fullName": "User1",
+      "email": "email@gmail.com",
+      "password": "passss",
+      "id": 2
+    }
+  ],
+  "budgets": [
+    {
+      "id": 1,
+      "category": "Food & Dining",
+      "limit": 600
+    },
+    {
+      "id": 2,
+      "category": "Rent & Utilities",
+      "limit": 1400
+    },
+    {
+      "id": 3,
+      "category": "Transportation",
+      "limit": 250
+    },
+    {
+      "id": 4,
+      "category": "Entertainment",
+      "limit": 200
+    }
+  ],
+  "expenses": [
+    {
+      "id": 1,
+      "title": "Grocery Run",
+      "amount": 145.5,
+      "category": "Food & Dining",
+      "date": "2026-12-01",
+      "recurring": true,
+      "frequency": "Weekly"
+    },
+    {
+      "id": 2,
+      "title": "Apartment Rent",
+      "amount": 1200,
+      "category": "Rent & Utilities",
+      "date": "2026-12-01",
+      "recurring": true,
+      "frequency": "Monthly"
+    },
+    {
+      "id": 3,
+      "title": "Metro Pass",
+      "amount": 65,
+      "category": "Transportation",
+      "date": "2026-12-02",
+      "recurring": true,
+      "frequency": "Monthly"
+    }
+  ],
+  "income": [
+    {
+      "id": 1,
+      "source": "Monthly Salary",
+      "amount": 4200,
+      "date": "2026-12-01",
+      "notes": "Primary paycheck"
+    },
+    {
+      "id": 2,
+      "source": "UI/UX Freelance",
+      "amount": 650,
+      "date": "2026-12-03",
+      "notes": "Figma prototype gig"
+    }
+  ],
+  "goals": [
+    {
+      "id": 1,
+      "title": "Emergency Fund",
+      "targetAmount": 5000,
+      "savedAmount": 3200,
+      "targetDate": "2027-06-01"
+    },
+    {
+      "id": 2,
+      "title": "New Laptop",
+      "targetAmount": 1500,
+      "savedAmount": 950,
+      "targetDate": "2027-03-15"
+    }
+  ]
+}

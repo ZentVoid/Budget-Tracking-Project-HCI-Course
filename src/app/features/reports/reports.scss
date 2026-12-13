@@ -1,0 +1,15 @@
+﻿.header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.page-title { margin: 0; font-size: 24px; font-weight: 700; }
+.report-card { padding: 16px; border-radius: 12px; }
+.tab-body { padding: 20px 8px; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.stat-box { padding: 18px; border-radius: 10px; background: #f8fafc; border-left: 4px solid #1e40af; span { display: block; font-size: 13px; color: #64748b; margin-bottom: 6px; } strong { font-size: 22px; } }
+.green { border-left-color: #16a34a; }
+.red { border-left-color: #dc2626; }
+.blue { border-left-color: #1e40af; }
+.purple { border-left-color: #7c3aed; }
+.full-table { width: 100%; }
+.under { color: #16a34a; font-weight: 600; }
+.over { color: #dc2626; font-weight: 600; }
+.goal-report-row { margin-bottom: 18px; }
+.goal-head { display: flex; justify-content: space-between; margin-bottom: 6px; }

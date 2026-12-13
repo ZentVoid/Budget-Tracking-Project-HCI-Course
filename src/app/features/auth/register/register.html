@@ -1,0 +1,64 @@
+﻿<div class="auth-container">
+  <mat-card class="auth-card">
+    <div class="auth-header">
+      <mat-icon color="primary" class="logo-icon">person_add</mat-icon>
+      <h1>Create Account</h1>
+      <p>Start tracking your income, expenses & goals</p>
+    </div>
+
+    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Full Name</mat-label>
+        <input matInput formControlName="fullName" placeholder="Sarah Ahmed" />
+        @if (registerForm.get('fullName')?.hasError('required')) {
+          <mat-error>Full name is required</mat-error>
+        }
+        @if (registerForm.get('fullName')?.hasError('minlength')) {
+          <mat-error>Name must be at least 3 characters</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" placeholder="you@example.com" />
+        @if (registerForm.get('email')?.hasError('required')) {
+          <mat-error>Email is required</mat-error>
+        }
+        @if (registerForm.get('email')?.hasError('email')) {
+          <mat-error>Please enter a valid email</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Password</mat-label>
+        <input matInput type="password" formControlName="password" />
+        @if (registerForm.get('password')?.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        }
+        @if (registerForm.get('password')?.hasError('minlength')) {
+          <mat-error>Minimum 6 characters</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Confirm Password</mat-label>
+        <input matInput type="password" formControlName="confirmPassword" />
+        @if (registerForm.get('confirmPassword')?.hasError('required')) {
+          <mat-error>Please confirm your password</mat-error>
+        }
+      </mat-form-field>
+
+      @if (registerForm.hasError('mismatch') && registerForm.get('confirmPassword')?.touched) {
+        <div class="mismatch-error">Passwords do not match</div>
+      }
+
+      <button mat-raised-button color="primary" type="submit" class="full-width submit-btn" [disabled]="registerForm.invalid">
+        Register
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a routerLink="/login">Sign In</a>
+    </div>
+  </mat-card>
+</div>

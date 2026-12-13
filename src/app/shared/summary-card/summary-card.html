@@ -1,0 +1,15 @@
+<mat-card class="kpi-card" [ngStyle]="{ 'border-left': '5px solid ' + accentColor }">
+  <div class="kpi-content">
+    <div>
+      <div class="kpi-title">{{ title }}</div>
+      <div class="kpi-value" [ngStyle]="{ color: accentColor }">
+        @if (isPercent) {
+          {{ amount | number: '1.0-0' }}%
+        } @else {
+          {{ amount | currency }}
+        }
+      </div>
+    </div>
+    <mat-icon class="kpi-icon" [ngStyle]="{ color: accentColor }">{{ icon }}</mat-icon>
+  </div>
+</mat-card>

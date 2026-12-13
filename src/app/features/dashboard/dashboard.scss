@@ -1,0 +1,72 @@
+.page-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.section-card {
+  padding: 16px;
+  border-radius: 12px;
+}
+
+.chart-bars {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bar-row span {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.net-balance {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 8px 0 0;
+}
+
+.goal-mini {
+  margin-top: 14px;
+}
+
+.goal-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.recent-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.muted {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.expense-amt {
+  color: #dc2626;
+  font-weight: 600;
+}

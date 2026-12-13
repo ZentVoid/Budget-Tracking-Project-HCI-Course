@@ -1,0 +1,57 @@
+.page-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.form-card {
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.budget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+}
+
+.budget-card {
+  padding: 18px;
+  border-radius: 12px;
+  border-top: 5px solid #16a34a;
+}
+
+.on-track { border-top-color: #16a34a; }
+.near-limit { border-top-color: #d97706; }
+.over-budget { border-top-color: #dc2626; background-color: #fef2f2; }
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  h3 { margin: 0; font-size: 18px; }
+}
+
+.amounts {
+  margin: 8px 0 12px;
+  color: #475569;
+}
+
+.status-text {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ok { color: #16a34a; }
+.warning { color: #d97706; }
+.danger { color: #dc2626; }

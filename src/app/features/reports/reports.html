@@ -1,0 +1,89 @@
+﻿<div class="header-row">
+  <h2 class="page-title">Financial Reports</h2>
+  <button mat-raised-button color="primary" (click)="printReport()">
+    <mat-icon>print</mat-icon> Print / Export PDF
+  </button>
+</div>
+
+<mat-card class="report-card">
+  <mat-tab-group>
+    <mat-tab label="Income vs. Expenses">
+      <div class="tab-body">
+        <div class="summary-grid">
+          <div class="stat-box green">
+            <span>Total Income</span>
+            <strong>{{ totalIncome | currency }}</strong>
+          </div>
+          <div class="stat-box red">
+            <span>Total Expenses</span>
+            <strong>{{ totalExpenses | currency }}</strong>
+          </div>
+          <div class="stat-box blue">
+            <span>Net Savings</span>
+            <strong [ngStyle]="{ color: totalIncome - totalExpenses >= 0 ? '#16a34a' : '#dc2626' }">
+              {{ totalIncome - totalExpenses | currency }}
+            </strong>
+          </div>
+          <div class="stat-box purple">
+            <span>Savings Rate</span>
+            <strong>{{ savingsRate | percent: '1.0-1' }}</strong>
+          </div>
+        </div>
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Budget Variance">
+      <div class="tab-body">
+        <table mat-table [dataSource]="varianceRows" class="full-table">
+          <ng-container matColumnDef="category">
+            <th mat-header-cell *matHeaderCellDef>Category</th>
+            <td mat-cell *matCellDef="let r"><strong>{{ r.category | uppercase }}</strong></td>
+          </ng-container>
+
+          <ng-container matColumnDef="budgeted">
+            <th mat-header-cell *matHeaderCellDef>Budgeted</th>
+            <td mat-cell *matCellDef="let r">{{ r.budgeted | currency }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="actual">
+            <th mat-header-cell *matHeaderCellDef>Actual Spent</th>
+            <td mat-cell *matCellDef="let r">{{ r.actual | currency }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="variance">
+            <th mat-header-cell *matHeaderCellDef>Variance</th>
+            <td mat-cell *matCellDef="let r" [ngClass]="r.variance >= 0 ? 'under' : 'over'">
+              {{ r.variance | currency }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let r">
+              <mat-chip [ngClass]="r.variance >= 0 ? 'chip-ok' : 'chip-bad'">
+                {{ r.variance >= 0 ? 'Under Budget' : 'Over Budget' }}
+              </mat-chip>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="varianceColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: varianceColumns"></tr>
+        </table>
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Savings Progress">
+      <div class="tab-body">
+        @for (g of goals; track g.id) {
+          <div class="goal-report-row">
+            <div class="goal-head">
+              <strong>{{ g.title }}</strong>
+              <span>{{ g.savedAmount | currency }} / {{ g.targetAmount | currency }} ({{ (g.savedAmount / g.targetAmount) | percent: '1.0-0' }})</span>
+            </div>
+            <mat-progress-bar mode="determinate" [value]="(g.savedAmount / g.targetAmount) * 100"></mat-progress-bar>
+          </div>
+        }
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</mat-card>

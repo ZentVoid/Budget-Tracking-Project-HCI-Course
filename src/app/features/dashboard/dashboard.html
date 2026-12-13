@@ -1,0 +1,67 @@
+<h2 class="page-title">Financial Overview</h2>
+
+<div class="kpi-grid">
+  <app-summary-card title="Total Income" [amount]="totalIncome" icon="trending_up" accentColor="#16a34a"></app-summary-card>
+  <app-summary-card title="Total Expenses" [amount]="totalExpenses" icon="receipt_long" accentColor="#dc2626"></app-summary-card>
+  <app-summary-card title="Remaining Budget" [amount]="remainingBudget" icon="account_balance_wallet" accentColor="#1e40af"></app-summary-card>
+  <app-summary-card title="Goals Progress" [amount]="savingsPercent" icon="flag" accentColor="#7c3aed" [isPercent]="true"></app-summary-card>
+</div>
+
+<div class="dashboard-grid">
+  <mat-card class="section-card">
+    <mat-card-header>
+      <mat-card-title>Income vs. Expenses</mat-card-title>
+    </mat-card-header>
+    <mat-card-content class="chart-bars">
+      <div class="bar-row">
+        <span>Income ({{ totalIncome | currency }})</span>
+        <mat-progress-bar mode="determinate" value="100" color="primary"></mat-progress-bar>
+      </div>
+      <div class="bar-row">
+        <span>Expenses ({{ totalExpenses | currency }})</span>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0"
+          color="warn">
+        </mat-progress-bar>
+      </div>
+      <p class="net-balance" [ngStyle]="{ color: totalIncome - totalExpenses >= 0 ? '#16a34a' : '#dc2626' }">
+        Net Balance: {{ totalIncome - totalExpenses | currency }}
+      </p>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card class="section-card">
+    <mat-card-header>
+      <mat-card-title>Active Savings Goals</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @for (goal of goals; track goal.id) {
+        <div class="goal-mini">
+          <div class="goal-row">
+            <strong>{{ goal.title }}</strong>
+            <span>{{ goal.savedAmount | currency }} / {{ goal.targetAmount | currency }}</span>
+          </div>
+          <mat-progress-bar mode="determinate" [value]="(goal.savedAmount / goal.targetAmount) * 100"></mat-progress-bar>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<mat-card class="section-card recent-card">
+  <mat-card-header>
+    <mat-card-title>Recent Expenses</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    @for (exp of recentExpenses; track exp.id) {
+      <div class="recent-row">
+        <div>
+          <strong>{{ exp.title }}</strong>
+          <span class="muted"> • {{ exp.category | uppercase }} • {{ exp.date | date: 'shortDate' }}</span>
+        </div>
+        <span class="expense-amt">-{{ exp.amount | currency }}</span>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>
