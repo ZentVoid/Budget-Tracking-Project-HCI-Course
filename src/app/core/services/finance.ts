@@ -57,17 +57,18 @@ export class FinanceService {
   }
 
   private mapFirebaseList<T extends { id?: any }>(raw: Record<string, T> | T[] | null): T[] {
-      if (!raw) return [];
-      if (Array.isArray(raw)) {
-        return raw.reduce<T[]>((acc, item, idx) => {
-          if (item) {
-            acc.push({ ...item, id: item.id ?? idx });
-          }
-          return acc;
-        }, []);
-      }
-      return Object.entries(raw).map(([key, val]) => ({ ...val, id: key }));
+    if (!raw) return [];
+    if (Array.isArray(raw)) {
+      return raw.reduce<T[]>((acc, item, idx) => {
+        if (item) {
+          acc.push({ ...item, id: item.id ?? idx });
+        }
+        return acc;
+      }, []);
     }
+    return Object.entries(raw).map(([key, val]) => ({ ...val, id: key }));
+  }
+
   refreshAll(): void {
     this.loadBudgets().subscribe();
     this.loadExpenses().subscribe();
@@ -120,7 +121,7 @@ export class FinanceService {
     return this.http.put<BudgetItem>(`${this.baseUrl}/budgets/${item.id}.json`, item).pipe(
       map(() => item),
       tap((updated) => {
-        const list = this.budgetsSubject.value.map((b) => (b.id === updated.id ? updated : b));
+        const list = this.budgetsSubject.value.map((b) => (String(b.id) === String(updated.id) ? updated : b));
         this.budgetsSubject.next(list);
       })
     );
@@ -129,7 +130,7 @@ export class FinanceService {
   deleteBudget(id: any): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/budgets/${id}.json`).pipe(
       tap(() => {
-        this.budgetsSubject.next(this.budgetsSubject.value.filter((b) => b.id !== id));
+        this.budgetsSubject.next(this.budgetsSubject.value.filter((b) => String(b.id) !== String(id)));
       })
     );
   }
@@ -146,7 +147,7 @@ export class FinanceService {
     return this.http.put<ExpenseItem>(`${this.baseUrl}/expenses/${item.id}.json`, item).pipe(
       map(() => item),
       tap((updated) => {
-        const list = this.expensesSubject.value.map((e) => (e.id === updated.id ? updated : e));
+        const list = this.expensesSubject.value.map((e) => (String(e.id) === String(updated.id) ? updated : e));
         this.expensesSubject.next(list);
       })
     );
@@ -155,7 +156,7 @@ export class FinanceService {
   deleteExpense(id: any): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/expenses/${id}.json`).pipe(
       tap(() => {
-        this.expensesSubject.next(this.expensesSubject.value.filter((e) => e.id !== id));
+        this.expensesSubject.next(this.expensesSubject.value.filter((e) => String(e.id) !== String(id)));
       })
     );
   }
@@ -172,7 +173,7 @@ export class FinanceService {
     return this.http.put<IncomeItem>(`${this.baseUrl}/income/${item.id}.json`, item).pipe(
       map(() => item),
       tap((updated) => {
-        const list = this.incomeSubject.value.map((i) => (i.id === updated.id ? updated : i));
+        const list = this.incomeSubject.value.map((i) => (String(i.id) === String(updated.id) ? updated : i));
         this.incomeSubject.next(list);
       })
     );
@@ -181,7 +182,7 @@ export class FinanceService {
   deleteIncome(id: any): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/income/${id}.json`).pipe(
       tap(() => {
-        this.incomeSubject.next(this.incomeSubject.value.filter((i) => i.id !== id));
+        this.incomeSubject.next(this.incomeSubject.value.filter((i) => String(i.id) !== String(id)));
       })
     );
   }
@@ -198,7 +199,7 @@ export class FinanceService {
     return this.http.put<GoalItem>(`${this.baseUrl}/goals/${item.id}.json`, item).pipe(
       map(() => item),
       tap((updated) => {
-        const list = this.goalsSubject.value.map((g) => (g.id === updated.id ? updated : g));
+        const list = this.goalsSubject.value.map((g) => (String(g.id) === String(updated.id) ? updated : g));
         this.goalsSubject.next(list);
       })
     );
@@ -208,7 +209,7 @@ export class FinanceService {
     const goal =
       typeof goalOrId === 'object' && goalOrId !== null
         ? goalOrId
-        : this.goalsSubject.value.find((g) => g.id === goalOrId);
+        : this.goalsSubject.value.find((g) => String(g.id) === String(goalOrId));
 
     if (!goal) return EMPTY;
 
@@ -222,7 +223,7 @@ export class FinanceService {
   deleteGoal(id: any): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/goals/${id}.json`).pipe(
       tap(() => {
-        this.goalsSubject.next(this.goalsSubject.value.filter((g) => g.id !== id));
+        this.goalsSubject.next(this.goalsSubject.value.filter((g) => String(g.id) !== String(id)));
       })
     );
   }

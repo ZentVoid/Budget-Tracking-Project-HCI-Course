@@ -1,20 +1,13 @@
 <h2 class="page-title">Monthly Budgets</h2>
 
 <mat-card class="form-card">
-  <h3>Create Category Budget</h3>
+  <h3>{{ editingBudgetId !== null ? 'Edit Category Budget' : 'Create Category Budget' }}</h3>
   <form [formGroup]="budgetForm" (ngSubmit)="onSubmit()" class="inline-form">
-    <button mat-raised-button color="primary" type="submit" [disabled]="budgetForm.invalid">
-      <mat-icon>{{ editingBudgetId !== null ? 'save' : 'add' }}</mat-icon>
-      {{ editingBudgetId !== null ? 'Update Budget' : 'Create Budget' }}
-    </button>
-    @if (editingBudgetId !== null) {
-    <button mat-stroked-button type="button" (click)="cancelEdit()">Cancel</button>
-    }
     <mat-form-field appearance="outline">
       <mat-label>Category</mat-label>
       <mat-select formControlName="category">
         @for (cat of categories; track cat) {
-          <mat-option [value]="cat">{{ cat }}</mat-option>
+        <mat-option [value]="cat">{{ cat }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
@@ -23,26 +16,32 @@
       <mat-label>Monthly Limit ($)</mat-label>
       <input matInput type="number" formControlName="limit" placeholder="e.g. 400" />
       @if (budgetForm.get('limit')?.hasError('required')) {
-        <mat-error>Limit is required</mat-error>
+      <mat-error>Limit is required</mat-error>
       }
       @if (budgetForm.get('limit')?.hasError('min')) {
-        <mat-error>Must be at least $1</mat-error>
+      <mat-error>Must be at least $1</mat-error>
       }
     </mat-form-field>
 
     <button mat-raised-button color="primary" type="submit" [disabled]="budgetForm.invalid">
-      <mat-icon>add</mat-icon> Add Budget
+      <mat-icon>{{ editingBudgetId !== null ? 'save' : 'add' }}</mat-icon>
+      {{ editingBudgetId !== null ? 'Update Budget' : 'Add Budget' }}
     </button>
+    @if (editingBudgetId !== null) {
+    <button mat-stroked-button type="button" (click)="cancelEdit()">Cancel</button>
+    }
   </form>
 </mat-card>
 
+@if (budgets$ | async; as budgets) {
+@if (expenses$ | async; as expenses) {
 <div class="budget-grid">
   @for (b of budgets; track b.id) {
-  <mat-card class="budget-card" [appHighlightOverBudget]="getSpent(b.category) > b.limit">
+  <mat-card class="budget-card" [appHighlightOverBudget]="getSpent(b.category, expenses) > b.limit">
     <div class="budget-header">
       <h3>{{ b.category }}</h3>
       <div class="budget-actions" style="display: flex; align-items: center; gap: 4px;">
-        <span class="status-badge">{{ getSpent(b.category) | budgetStatus:b.limit }}</span>
+        <span class="status-badge">{{ getSpent(b.category, expenses) | budgetStatus:b.limit }}</span>
         <button mat-icon-button color="primary" (click)="startEdit(b)" aria-label="Edit budget">
           <mat-icon>edit</mat-icon>
         </button>
@@ -52,25 +51,27 @@
       </div>
     </div>
 
-      <p class="amounts">
-        Spent: <strong>{{ getSpent(b.category) | currency }}</strong> of {{ b.limit | currency }}
-      </p>
+    <p class="amounts">
+      Spent: <strong>{{ getSpent(b.category, expenses) | currency }}</strong> of {{ b.limit | currency }}
+    </p>
 
-      <mat-progress-bar
-        mode="determinate"
-        [value]="getPercent(b)"
-        [color]="getStatusClass(b) === 'over-budget' ? 'warn' : 'primary'">
-      </mat-progress-bar>
+    <mat-progress-bar
+      mode="determinate"
+      [value]="getPercent(b, expenses)"
+      [color]="getStatusClass(b, expenses) === 'over-budget' ? 'warn' : 'primary'">
+    </mat-progress-bar>
 
-      <div class="status-text">
-        @if (getStatusClass(b) === 'over-budget') {
-          <span class="danger">Over Budget!</span>
-        } @else if (getStatusClass(b) === 'near-limit') {
-          <span class="warning">Near Limit (80%+)</span>
-        } @else {
-          <span class="ok">On Track</span>
-        }
-      </div>
-    </mat-card>
+    <div class="status-text">
+      @if (getStatusClass(b, expenses) === 'over-budget') {
+      <span class="danger">Over Budget!</span>
+      } @else if (getStatusClass(b, expenses) === 'near-limit') {
+      <span class="warning">Near Limit (80%+)</span>
+      } @else {
+      <span class="ok">On Track</span>
+      }
+    </div>
+  </mat-card>
   }
 </div>
+}
+}

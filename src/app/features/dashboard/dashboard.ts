@@ -1,12 +1,16 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Subscription } from 'rxjs';
-import {
-  BudgetItem,
-  ExpenseItem,
-  FinanceService,
-  GoalItem,
-  IncomeItem,
-} from '../../core/services/finance';
+import { Component, OnInit } from '@angular/core';
+import { Observable, combineLatest } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { ExpenseItem, FinanceService, GoalItem } from '../../core/services/finance';
+
+export interface DashboardViewModel {
+  totalIncome: number;
+  totalExpenses: number;
+  remainingBudget: number;
+  savingsPercent: number;
+  goals: GoalItem[];
+  recentExpenses: ExpenseItem[];
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -14,44 +18,37 @@ import {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit, OnDestroy {
-  totalIncome = 0;
-  totalExpenses = 0;
-  totalBudget = 0;
-  savingsPercent = 0;
-  recentExpenses: ExpenseItem[] = [];
-  goals: GoalItem[] = [];
-
-  private subs: Subscription[] = [];
+export class Dashboard implements OnInit {
+  dashboardData$!: Observable<DashboardViewModel>;
 
   constructor(private financeService: FinanceService) {}
 
-  ngOnInit() {
-    this.subs.push(
-      this.financeService.income$.subscribe((list: IncomeItem[]) => {
-        this.totalIncome = list.reduce((sum, item) => sum + item.amount, 0);
-      }),
-      this.financeService.expenses$.subscribe((list: ExpenseItem[]) => {
-        this.totalExpenses = list.reduce((sum, item) => sum + item.amount, 0);
-        this.recentExpenses = list.slice(0, 5);
-      }),
-      this.financeService.budgets$.subscribe((list: BudgetItem[]) => {
-        this.totalBudget = list.reduce((sum, item) => sum + item.limit, 0);
-      }),
-      this.financeService.goals$.subscribe((list: GoalItem[]) => {
-        this.goals = list;
-        const target = list.reduce((s, g) => s + g.targetAmount, 0);
-        const saved = list.reduce((s, g) => s + g.savedAmount, 0);
-        this.savingsPercent = target > 0 ? (saved / target) * 100 : 0;
+  ngOnInit(): void {
+    this.dashboardData$ = combineLatest([
+      this.financeService.income$,
+      this.financeService.expenses$,
+      this.financeService.budgets$,
+      this.financeService.goals$,
+    ]).pipe(
+      map(([income, expenses, budgets, goals]) => {
+        const totalIncome = income.reduce((sum, i) => sum + Number(i.amount), 0);
+        const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+        const totalBudget = budgets.reduce((sum, b) => sum + Number(b.limit), 0);
+        const remainingBudget = totalBudget - totalExpenses;
+
+        const totalSaved = goals.reduce((sum, g) => sum + Number(g.savedAmount), 0);
+        const totalTarget = goals.reduce((sum, g) => sum + Number(g.targetAmount), 0);
+        const savingsPercent = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
+
+        return {
+          totalIncome,
+          totalExpenses,
+          remainingBudget,
+          savingsPercent,
+          goals,
+          recentExpenses: expenses.slice(0, 5),
+        };
       })
     );
-  }
-
-  get remainingBudget(): number {
-    return this.totalBudget - this.totalExpenses;
-  }
-
-  ngOnDestroy() {
-    this.subs.forEach((s) => s.unsubscribe());
   }
 }

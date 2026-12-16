@@ -1,7 +1,7 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription } from 'rxjs';
+import { Observable } from 'rxjs';
 import { BudgetItem, ExpenseItem, FinanceService } from '../../core/services/finance';
 
 @Component({
@@ -10,14 +10,12 @@ import { BudgetItem, ExpenseItem, FinanceService } from '../../core/services/fin
   templateUrl: './budgets.html',
   styleUrl: './budgets.scss'
 })
-export class Budgets implements OnInit, OnDestroy {
+export class Budgets implements OnInit {
   budgetForm!: FormGroup;
-  budgets: BudgetItem[] = [];
-  expenses: ExpenseItem[] = [];
-  editingBudgetId: number | null = null;
+  budgets$!: Observable<BudgetItem[]>;
+  expenses$!: Observable<ExpenseItem[]>;
+  editingBudgetId: any = null;
   categories = ['Food & Dining', 'Rent & Utilities', 'Transportation', 'Entertainment', 'Shopping', 'Healthcare', 'Other'];
-
-  private sub = new Subscription();
 
   constructor(
     private fb: FormBuilder,
@@ -26,40 +24,40 @@ export class Budgets implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.budgets$ = this.financeService.budgets$;
+    this.expenses$ = this.financeService.expenses$;
+
     this.budgetForm = this.fb.group({
       category: ['', Validators.required],
       limit: [null, [Validators.required, Validators.min(1)]]
     });
-
-    this.sub.add(this.financeService.budgets$.subscribe((b) => (this.budgets = b)));
-    this.sub.add(this.financeService.expenses$.subscribe((e) => (this.expenses = e)));
   }
 
-  getSpent(category: string): number {
-    return this.expenses
+  getSpent(category: string, expenses: ExpenseItem[]): number {
+    return expenses
       .filter((e) => e.category === category)
       .reduce((sum, e) => sum + Number(e.amount), 0);
   }
 
-  getProgress(category: string, limit: number): number {
+  getProgress(category: string, limit: number, expenses: ExpenseItem[]): number {
     if (!limit) return 0;
-    return Math.min(100, Math.round((this.getSpent(category) / limit) * 100));
+    return Math.min(100, Math.round((this.getSpent(category, expenses) / limit) * 100));
   }
 
-  getPercent(budget: BudgetItem): number {
-    return this.getProgress(budget.category, budget.limit);
+  getPercent(budget: BudgetItem, expenses: ExpenseItem[]): number {
+    return this.getProgress(budget.category, budget.limit, expenses);
   }
 
-  getStatusClass(budgetOrCategory: BudgetItem | string, limit?: number): string {
-      const category = typeof budgetOrCategory === 'string' ? budgetOrCategory : budgetOrCategory.category;
-      const maxLimit = typeof budgetOrCategory === 'string' ? (limit ?? 0) : budgetOrCategory.limit;
-      if (!maxLimit) return 'on-track';
+  getStatusClass(budgetOrCategory: BudgetItem | string, expenses: ExpenseItem[], limit?: number): string {
+    const category = typeof budgetOrCategory === 'string' ? budgetOrCategory : budgetOrCategory.category;
+    const maxLimit = typeof budgetOrCategory === 'string' ? (limit ?? 0) : budgetOrCategory.limit;
+    if (!maxLimit) return 'on-track';
 
-      const pct = (this.getSpent(category) / maxLimit) * 100;
-      if (pct >= 100) return 'over-budget';
-      if (pct >= 80) return 'near-limit';
-      return 'on-track';
-    }
+    const pct = (this.getSpent(category, expenses) / maxLimit) * 100;
+    if (pct >= 100) return 'over-budget';
+    if (pct >= 80) return 'near-limit';
+    return 'on-track';
+  }
 
   startEdit(budget: BudgetItem): void {
     this.editingBudgetId = budget.id ?? null;
@@ -92,13 +90,9 @@ export class Budgets implements OnInit, OnDestroy {
     }
   }
 
-  deleteBudget(id: number): void {
+  deleteBudget(id: any): void {
     this.financeService.deleteBudget(id).subscribe(() => {
       this.snackBar.open('Budget deleted.', 'Close', { duration: 2000 });
     });
-  }
-
-  ngOnDestroy(): void {
-    this.sub.unsubscribe();
   }
 }
