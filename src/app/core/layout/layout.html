@@ -1,4 +1,4 @@
-﻿<mat-sidenav-container class="app-container">
+<mat-sidenav-container class="app-container">
   <mat-sidenav mode="side" opened class="app-sidenav">
     <div class="brand">
       <mat-icon color="primary">savings</mat-icon>
@@ -28,6 +28,7 @@
     <mat-toolbar color="primary" class="top-toolbar">
       <span>Personal Finance & Budget Tracker</span>
       <span class="spacer"></span>
+      <input type="month" class="month-picker" aria-label="Month" [value]="month$ | async" (change)="setMonth($any($event.target).value)" />
       <span class="user-badge">
         <mat-icon>account_circle</mat-icon>
         Hi, {{ (currentUser$ | async) || 'User' }}

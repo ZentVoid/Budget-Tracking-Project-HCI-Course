@@ -1,7 +1,8 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription } from 'rxjs';
+import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ExpenseItem, FinanceService } from '../../core/services/finance';
 
 @Component({
@@ -10,18 +11,17 @@ import { ExpenseItem, FinanceService } from '../../core/services/finance';
   templateUrl: './expenses.html',
   styleUrl: './expenses.scss'
 })
-export class Expenses implements OnInit, OnDestroy {
+export class Expenses implements OnInit {
   expenseForm!: FormGroup;
-  allExpenses: ExpenseItem[] = [];
-  filteredExpenses: ExpenseItem[] = [];
+  filteredExpenses$!: Observable<ExpenseItem[]>;
   selectedCategory = 'All';
-  editingExpenseId: number | null = null;
+  editingExpenseId: any = null;
+
+  private selectedCategorySubject = new BehaviorSubject<string>('All');
 
   categories = ['Food & Dining', 'Rent & Utilities', 'Transportation', 'Entertainment', 'Shopping', 'Healthcare', 'Other'];
   frequencies = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
   displayedColumns: string[] = ['date', 'title', 'category', 'amount', 'recurring', 'actions'];
-
-  private sub = new Subscription();
 
   constructor(
     private fb: FormBuilder,
@@ -39,29 +39,27 @@ export class Expenses implements OnInit, OnDestroy {
       frequency: ['Monthly']
     });
 
-    this.sub.add(
-      this.financeService.expenses$.subscribe((list) => {
-        this.allExpenses = list;
-        this.applyFilter();
-      })
+    this.filteredExpenses$ = combineLatest([
+      this.financeService.monthExpenses$,
+      this.selectedCategorySubject
+    ]).pipe(
+      map(([expenses, category]) =>
+        category === 'All'
+          ? expenses
+          : expenses.filter((e) => e.category === category)
+      )
     );
   }
 
- applyFilter(category?: string): void {
-     if (category !== undefined) {
-       this.selectedCategory = category;
-     }
-
-     if (this.selectedCategory === 'All') {
-       this.filteredExpenses = [...this.allExpenses];
-     } else {
-       this.filteredExpenses = this.allExpenses.filter((e) => e.category === this.selectedCategory);
-     }
-   }
+  applyFilter(category?: string): void {
+    if (category !== undefined) {
+      this.selectedCategory = category;
+    }
+    this.selectedCategorySubject.next(this.selectedCategory);
+  }
 
   onCategoryFilterChange(category: string): void {
-    this.selectedCategory = category;
-    this.applyFilter();
+    this.applyFilter(category);
   }
 
   startEdit(expense: ExpenseItem): void {
@@ -107,13 +105,12 @@ export class Expenses implements OnInit, OnDestroy {
     }
   }
 
-  deleteExpense(id: number): void {
+  deleteExpense(id: any): void {
     this.financeService.deleteExpense(id).subscribe(() => {
+      if (String(this.editingExpenseId) === String(id)) {
+        this.cancelEdit();
+      }
       this.snackBar.open('Expense deleted.', 'Close', { duration: 2000 });
     });
-  }
-
-  ngOnDestroy(): void {
-    this.sub.unsubscribe();
   }
 }

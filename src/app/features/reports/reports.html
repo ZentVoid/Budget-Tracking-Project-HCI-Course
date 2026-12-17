@@ -1,8 +1,13 @@
-﻿<div class="header-row">
+<div class="header-row">
   <h2 class="page-title">Financial Reports</h2>
-  <button mat-raised-button color="primary" (click)="printReport()">
-    <mat-icon>print</mat-icon> Print / Export PDF
-  </button>
+  <div class="header-actions">
+    <button mat-stroked-button color="primary" (click)="exportCsv()">
+      <mat-icon>download</mat-icon> Export CSV
+    </button>
+    <button mat-raised-button color="primary" (click)="printReport()">
+      <mat-icon>print</mat-icon> Print / Export PDF
+    </button>
+  </div>
 </div>
 
 @if (reportData$ | async; as data) {
@@ -30,11 +35,17 @@
             <strong>{{ data.savingsRate | percent: '1.0-1' }}</strong>
           </div>
         </div>
+        <app-chart type="bar" [labels]="['Income', 'Expenses']"
+          [datasets]="[{ label: 'Amount', data: [data.totalIncome, data.totalExpenses], backgroundColor: ['#16a34a', '#dc2626'] }]">
+        </app-chart>
       </div>
     </mat-tab>
 
     <mat-tab label="Budget Variance">
       <div class="tab-body">
+        <app-chart type="bar" [labels]="data.categories"
+          [datasets]="[{ label: 'Budgeted', data: data.budgetedData }, { label: 'Actual', data: data.actualData }]">
+        </app-chart>
         <table mat-table [dataSource]="data.varianceRows" class="full-table">
           <ng-container matColumnDef="category">
             <th mat-header-cell *matHeaderCellDef>Category</th>

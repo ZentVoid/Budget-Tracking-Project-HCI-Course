@@ -1,7 +1,8 @@
-﻿import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription } from 'rxjs';
+import { Observable, combineLatest } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { FinanceService, IncomeItem } from '../../core/services/finance';
 
 @Component({
@@ -10,14 +11,12 @@ import { FinanceService, IncomeItem } from '../../core/services/finance';
   templateUrl: './income.html',
   styleUrl: './income.scss'
 })
-export class Income implements OnInit, OnDestroy {
+export class Income implements OnInit {
   incomeForm!: FormGroup;
-  incomeList: IncomeItem[] = [];
-  totalIncome = 0;
-  editingIncomeId: number | null = null;
+  incomeList$!: Observable<IncomeItem[]>;
+  totalIncome$!: Observable<number>;
+  editingIncomeId: any = null;
   displayedColumns: string[] = ['date', 'source', 'notes', 'amount', 'actions'];
-
-  private sub = new Subscription();
 
   constructor(
     private fb: FormBuilder,
@@ -33,10 +32,22 @@ export class Income implements OnInit, OnDestroy {
       notes: ['']
     });
 
-    this.sub.add(
-      this.financeService.income$.subscribe((list) => {
-        this.incomeList = list;
-        this.totalIncome = list.reduce((sum, item) => sum + Number(item.amount), 0);
+    // Banner total stays scoped to the selected month
+    this.totalIncome$ = this.financeService.monthIncome$.pipe(
+      map((list) => list.reduce((sum, item) => sum + Number(item.amount), 0))
+    );
+
+    // Table shows income from the selected month and all earlier months (newest first)
+    this.incomeList$ = combineLatest([
+      this.financeService.income$,
+      this.financeService.month$
+    ]).pipe(
+      map(([list, selectedMonth]) => {
+        const filtered = selectedMonth
+          ? list.filter((item) => (item.date || '').slice(0, 7) <= selectedMonth)
+          : list;
+
+        return [...filtered].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       })
     );
   }
@@ -74,13 +85,12 @@ export class Income implements OnInit, OnDestroy {
     }
   }
 
-  deleteIncome(id: number): void {
+  deleteIncome(id: any): void {
     this.financeService.deleteIncome(id).subscribe(() => {
+      if (String(this.editingIncomeId) === String(id)) {
+        this.cancelEdit();
+      }
       this.snackBar.open('Income deleted.', 'Close', { duration: 2000 });
     });
-  }
-
-  ngOnDestroy(): void {
-    this.sub.unsubscribe();
   }
 }

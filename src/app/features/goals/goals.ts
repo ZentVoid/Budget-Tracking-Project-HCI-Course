@@ -1,7 +1,8 @@
-﻿import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription } from 'rxjs';
+import { Observable } from 'rxjs';
+import { take } from 'rxjs/operators';
 import { FinanceService, GoalItem } from '../../core/services/finance';
 
 @Component({
@@ -10,13 +11,11 @@ import { FinanceService, GoalItem } from '../../core/services/finance';
   templateUrl: './goals.html',
   styleUrl: './goals.scss'
 })
-export class Goals implements OnInit, OnDestroy {
+export class Goals implements OnInit {
   goalForm!: FormGroup;
-  goals: GoalItem[] = [];
-  editingGoalId: number | null = null;
-  customContribution: { [id: number]: number } = {};
-
-  private sub = new Subscription();
+  goals$!: Observable<GoalItem[]>;
+  editingGoalId: any = null;
+  types = ['Savings', 'Pay off debt'];
 
   constructor(
     private fb: FormBuilder,
@@ -25,29 +24,43 @@ export class Goals implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.goals$ = this.financeService.goals$;
+
     this.goalForm = this.fb.group({
       title: ['', Validators.required],
+      type: ['Savings', Validators.required],
       targetAmount: [null, [Validators.required, Validators.min(1)]],
       savedAmount: [0, [Validators.required, Validators.min(0)]],
       targetDate: ['', Validators.required]
     });
-
-    this.sub.add(this.financeService.goals$.subscribe((list) => (this.goals = list)));
   }
 
   getProgress(goal: GoalItem): number {
-    if (!goal.targetAmount) return 0;
-    return Math.min(100, Math.round((goal.savedAmount / goal.targetAmount) * 100));
+    const target = Number(goal.targetAmount);
+    const saved = Number(goal.savedAmount);
+    if (!target || target <= 0) return 0;
+    return Math.min(100, Math.round((saved / target) * 100));
   }
 
   getPercent(goal: GoalItem): number {
     return this.getProgress(goal);
   }
 
+  isOverdue(goal: GoalItem): boolean {
+    if (!goal.targetDate) return false;
+    const target = Number(goal.targetAmount);
+    const saved = Number(goal.savedAmount);
+    if (target > 0 && saved >= target) return false; // already completed
+
+    const today = new Date().toISOString().split('T')[0];
+    return goal.targetDate < today;
+  }
+
   startEdit(goal: GoalItem): void {
     this.editingGoalId = goal.id ?? null;
     this.goalForm.patchValue({
       title: goal.title,
+      type: goal.type || 'Savings',
       targetAmount: goal.targetAmount,
       savedAmount: goal.savedAmount,
       targetDate: goal.targetDate
@@ -57,7 +70,7 @@ export class Goals implements OnInit, OnDestroy {
 
   cancelEdit(): void {
     this.editingGoalId = null;
-    this.goalForm.reset({ savedAmount: 0 });
+    this.goalForm.reset({ type: 'Savings', savedAmount: 0 });
   }
 
   onSubmit(): void {
@@ -80,25 +93,27 @@ export class Goals implements OnInit, OnDestroy {
   contribute(goal: GoalItem, amount: number): void {
     if (!amount || amount <= 0) return;
     this.financeService.contributeToGoal(goal, Number(amount)).subscribe(() => {
-      if (goal.id) this.customContribution[goal.id] = 0;
       this.snackBar.open(`Added $${amount} toward ${goal.title}!`, 'Close', { duration: 2000 });
     });
   }
 
   addContribution(id: any, amount: number | string): void {
-    const goal = this.goals.find((g) => g.id === id);
-    if (goal) {
-      this.contribute(goal, Number(amount));
-    }
-  }
-
-  deleteGoal(id: number): void {
-    this.financeService.deleteGoal(id).subscribe(() => {
-      this.snackBar.open('Goal deleted.', 'Close', { duration: 2000 });
+    const value = Number(amount);
+    if (!value || value <= 0) return;
+    this.goals$.pipe(take(1)).subscribe((goals) => {
+      const goal = goals.find((g) => String(g.id) === String(id));
+      if (goal) {
+        this.contribute(goal, value);
+      }
     });
   }
 
-  ngOnDestroy(): void {
-    this.sub.unsubscribe();
+  deleteGoal(id: any): void {
+    this.financeService.deleteGoal(id).subscribe(() => {
+      if (String(this.editingGoalId) === String(id)) {
+        this.cancelEdit();
+      }
+      this.snackBar.open('Goal deleted.', 'Close', { duration: 2000 });
+    });
   }
 }

@@ -4,6 +4,19 @@
 .goals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
 .goal-card { padding: 20px; border-radius: 12px; border-top: 5px solid #1e40af; }
 .goal-complete { border-top-color: #16a34a; background-color: #f0fdf4; }
+.goal-overdue { border-top-color: #dc2626; background-color: #fef2f2; }
+.overdue-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #dc2626;
+  background: #fee2e2;
+  border-radius: 999px;
+  vertical-align: middle;
+  letter-spacing: 0.4px;
+}
 .card-top { display: flex; justify-content: space-between; align-items: flex-start; h3 { margin: 0; font-size: 18px; } }
 .muted { font-size: 12px; color: #64748b; }
 .progress-info { display: flex; justify-content: space-between; margin: 14px 0 8px; font-size: 14px; }

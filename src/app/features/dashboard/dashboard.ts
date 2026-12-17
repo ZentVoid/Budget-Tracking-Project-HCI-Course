@@ -10,6 +10,8 @@ export interface DashboardViewModel {
   savingsPercent: number;
   goals: GoalItem[];
   recentExpenses: ExpenseItem[];
+  categoryLabels: string[];
+  categoryTotals: number[];
 }
 
 @Component({
@@ -25,8 +27,8 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.dashboardData$ = combineLatest([
-      this.financeService.income$,
-      this.financeService.expenses$,
+      this.financeService.monthIncome$,
+      this.financeService.monthExpenses$,
       this.financeService.budgets$,
       this.financeService.goals$,
     ]).pipe(
@@ -40,6 +42,10 @@ export class Dashboard implements OnInit {
         const totalTarget = goals.reduce((sum, g) => sum + Number(g.targetAmount), 0);
         const savingsPercent = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
 
+        // Spending per category for the chart
+        const byCategory = new Map<string, number>();
+        expenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + Number(e.amount)));
+
         return {
           totalIncome,
           totalExpenses,
@@ -47,6 +53,8 @@ export class Dashboard implements OnInit {
           savingsPercent,
           goals,
           recentExpenses: expenses.slice(0, 5),
+          categoryLabels: [...byCategory.keys()],
+          categoryTotals: [...byCategory.values()],
         };
       })
     );

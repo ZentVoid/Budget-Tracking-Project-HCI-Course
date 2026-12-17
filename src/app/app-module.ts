@@ -14,6 +14,7 @@ import { Expenses } from './features/expenses/expenses';
 import { Income } from './features/income/income';
 import { Goals } from './features/goals/goals';
 import { Reports } from './features/reports/reports';
+import { ChartComponent } from './shared/chart/chart';
 import { SummaryCard } from './shared/summary-card/summary-card';
 import { BudgetStatusPipe } from './shared/pipes/budget-status.pipe';
 import { HighlightOverBudgetDirective } from './shared/directives/highlight-over-budget.directive';
@@ -48,6 +49,7 @@ import { MatDividerModule } from '@angular/material/divider';
     Goals,
     Reports,
     SummaryCard,
+    ChartComponent,
     BudgetStatusPipe,
     HighlightOverBudgetDirective
   ],

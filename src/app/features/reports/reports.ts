@@ -1,4 +1,4 @@
-﻿import { Component, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { Observable, combineLatest, firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { BudgetItem, ExpenseItem, FinanceService, GoalItem } from '../../core/services/finance';
@@ -16,6 +16,9 @@ export interface ReportViewModel {
   netSavings: number;
   savingsRate: number;
   varianceRows: VarianceRow[];
+  categories: string[];
+  budgetedData: number[];
+  actualData: number[];
   goals: GoalItem[];
 }
 
@@ -33,8 +36,8 @@ export class Reports implements OnInit {
 
   ngOnInit(): void {
     this.reportData$ = combineLatest([
-      this.financeService.income$,
-      this.financeService.expenses$,
+      this.financeService.monthIncome$,
+      this.financeService.monthExpenses$,
       this.financeService.budgets$,
       this.financeService.goals$,
     ]).pipe(
@@ -62,10 +65,32 @@ export class Reports implements OnInit {
           netSavings,
           savingsRate,
           varianceRows,
+          categories: varianceRows.map((r) => r.category),
+          budgetedData: varianceRows.map((r) => r.budgeted),
+          actualData: varianceRows.map((r) => r.actual),
           goals,
         };
       })
     );
+  }
+
+  // Download the selected month's income and expenses as CSV
+  async exportCsv(): Promise<void> {
+    const [income, expenses] = await firstValueFrom(
+      combineLatest([this.financeService.monthIncome$, this.financeService.monthExpenses$])
+    );
+    const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Type', 'Date', 'Title', 'Category', 'Amount'],
+      ...income.map((i) => ['Income', i.date, i.source, '', i.amount]),
+      ...expenses.map((e) => ['Expense', e.date, e.title, e.category, e.amount]),
+    ];
+    const csv = rows.map((r) => r.map(cell).join(',')).join('\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    link.download = `BudgetWise_${this.financeService.month || 'all'}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   private escapeHtml(value: unknown): string {
@@ -80,8 +105,8 @@ export class Reports implements OnInit {
     const [budgets, expenses, income, goals] = await firstValueFrom(
       combineLatest([
         this.financeService.budgets$,
-        this.financeService.expenses$,
-        this.financeService.income$,
+        this.financeService.monthExpenses$,
+        this.financeService.monthIncome$,
         this.financeService.goals$,
       ])
     );
@@ -186,7 +211,7 @@ export class Reports implements OnInit {
       <body>
         <div class="header">
           <h1>BudgetWise Financial Report</h1>
-          <p>Generated on ${today}</p>
+          <p>Generated on ${today} • Period: ${this.financeService.month || 'All time'}</p>
         </div>
 
         <div class="summary">

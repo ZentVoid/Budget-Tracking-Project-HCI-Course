@@ -1,6 +1,7 @@
 ﻿import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../core/services/auth';
 
@@ -13,7 +14,8 @@ import { AuthService } from '../../../core/services/auth';
 export class Login implements OnInit {
   loginForm!: FormGroup;
   hidePassword = true;
-  errorMessage = '';
+  // Async pipe in the template re-renders when this emits
+  errorMessage$ = new BehaviorSubject<string>('');
 
   constructor(
     private fb: FormBuilder,
@@ -31,15 +33,15 @@ export class Login implements OnInit {
 
   onSubmit(): void {
     if (this.loginForm.invalid) return;
-    this.errorMessage = '';
+    this.errorMessage$.next('');
     const { email, password } = this.loginForm.value;
 
-    this.authService.login(email, password).subscribe((ok) => {
-      if (ok) {
+    this.authService.login(email, password).subscribe((res) => {
+      if (res.success) {
         this.snackBar.open('Welcome back to BudgetWise!!', 'Close', { duration: 2500 });
         this.router.navigate(['/dashboard']);
       } else {
-        this.errorMessage = 'Invalid email or password.';
+        this.errorMessage$.next(res.message || 'Login failed.');
       }
     });
   }

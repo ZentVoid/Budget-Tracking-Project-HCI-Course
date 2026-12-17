@@ -25,7 +25,7 @@ export class Budgets implements OnInit {
 
   ngOnInit(): void {
     this.budgets$ = this.financeService.budgets$;
-    this.expenses$ = this.financeService.expenses$;
+    this.expenses$ = this.financeService.monthExpenses$;
 
     this.budgetForm = this.fb.group({
       category: ['', Validators.required],
@@ -76,6 +76,15 @@ export class Budgets implements OnInit {
   onSubmit(): void {
     if (this.budgetForm.invalid) return;
     const payload = this.budgetForm.value;
+
+    // One budget per category
+    const duplicate = this.financeService.budgetsSnapshot.some(
+      (b) => b.category === payload.category && b.id !== this.editingBudgetId
+    );
+    if (duplicate) {
+      this.snackBar.open('A budget for this category already exists.', 'Close', { duration: 2500 });
+      return;
+    }
 
     if (this.editingBudgetId !== null) {
       this.financeService.updateBudget({ id: this.editingBudgetId, ...payload }).subscribe(() => {

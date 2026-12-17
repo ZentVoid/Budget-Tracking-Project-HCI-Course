@@ -1,21 +1,21 @@
-﻿<h2 class="page-title">Income Tracking</h2>
+<h2 class="page-title">Income Tracking</h2>
 
 <mat-card class="summary-banner">
   <div>
-    <span class="label">Total Monthly Income</span>
-    <div class="total-amount">{{ totalIncome | currency }}</div>
+    <span class="label">Total Income (selected month)</span>
+    <div class="total-amount">{{ (totalIncome$ | async) ?? 0 | currency }}</div>
   </div>
   <mat-icon class="banner-icon">trending_up</mat-icon>
 </mat-card>
 
 <mat-card class="form-card">
-  <h3>Add Income Source</h3>
+  <h3>{{ editingIncomeId !== null ? 'Edit Income Source' : 'Add Income Source' }}</h3>
   <form [formGroup]="incomeForm" (ngSubmit)="onSubmit()" class="income-form">
     <mat-form-field appearance="outline">
       <mat-label>Income Source</mat-label>
       <input matInput formControlName="source" placeholder="e.g. Salary, Freelance" />
       @if (incomeForm.get('source')?.hasError('required')) {
-        <mat-error>Source is required</mat-error>
+      <mat-error>Source is required</mat-error>
       }
     </mat-form-field>
 
@@ -23,10 +23,10 @@
       <mat-label>Amount ($)</mat-label>
       <input matInput type="number" formControlName="amount" />
       @if (incomeForm.get('amount')?.hasError('required')) {
-        <mat-error>Amount is required</mat-error>
+      <mat-error>Amount is required</mat-error>
       }
       @if (incomeForm.get('amount')?.hasError('min')) {
-        <mat-error>Must be greater than 0</mat-error>
+      <mat-error>Must be greater than 0</mat-error>
       }
     </mat-form-field>
 
@@ -52,7 +52,7 @@
 
 <mat-card class="table-card">
   <h3>Income History</h3>
-  <table mat-table [dataSource]="incomeList" class="full-table">
+  <table mat-table [dataSource]="(incomeList$ | async) ?? []" class="full-table">
     <ng-container matColumnDef="date">
       <th mat-header-cell *matHeaderCellDef>Date</th>
       <td mat-cell *matCellDef="let i">{{ i.date | date: 'shortDate' }}</td>

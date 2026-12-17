@@ -1,7 +1,8 @@
-﻿import { Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../services/auth';
+import { FinanceService } from '../services/finance';
 import { map } from 'rxjs';
 
 @Component({
@@ -12,6 +13,7 @@ import { map } from 'rxjs';
 })
 export class Layout {
   currentUser$: Observable<string | null>;
+  month$: Observable<string>;
 
   navItems = [
     { label: 'Dashboard', icon: 'dashboard', route: '/dashboard' },
@@ -22,10 +24,16 @@ export class Layout {
     { label: 'Reports', icon: 'bar_chart', route: '/reports' },
   ];
 
-  constructor(private authService: AuthService, private router: Router) {
+  constructor(private authService: AuthService, private router: Router, private finance: FinanceService) {
+    this.month$ = this.finance.month$;
     this.currentUser$ = this.authService.currentUser$.pipe(
       map((user) => user ? (user.fullName || user.name || user.email) : null)
     );
+  }
+
+  // Change the month shown across all pages
+  setMonth(month: string) {
+    this.finance.setMonth(month);
   }
 
   logout() {

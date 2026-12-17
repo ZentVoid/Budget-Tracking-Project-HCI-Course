@@ -1,21 +1,30 @@
-﻿<h2 class="page-title">Savings Goals</h2>
+<h2 class="page-title">Savings Goals</h2>
 
 <mat-card class="form-card">
-  <h3>Create New Financial Goal</h3>
+  <h3>{{ editingGoalId !== null ? 'Edit Financial Goal' : 'Create New Financial Goal' }}</h3>
   <form [formGroup]="goalForm" (ngSubmit)="onSubmit()" class="goal-form">
     <mat-form-field appearance="outline">
       <mat-label>Goal Name</mat-label>
       <input matInput formControlName="title" placeholder="e.g. Vacation, Pay Off Debt" />
       @if (goalForm.get('title')?.hasError('required')) {
-        <mat-error>Goal name is required</mat-error>
+      <mat-error>Goal name is required</mat-error>
       }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Goal Type</mat-label>
+      <mat-select formControlName="type">
+        @for (t of types; track t) {
+        <mat-option [value]="t">{{ t }}</mat-option>
+        }
+      </mat-select>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
       <mat-label>Target Amount ($)</mat-label>
       <input matInput type="number" formControlName="targetAmount" />
       @if (goalForm.get('targetAmount')?.hasError('min')) {
-        <mat-error>Must be at least $1</mat-error>
+      <mat-error>Must be at least $1</mat-error>
       }
     </mat-form-field>
 
@@ -39,36 +48,53 @@
   </form>
 </mat-card>
 
+@if (goals$ | async; as goals) {
 <div class="goals-grid">
   @for (g of goals; track g.id) {
-    <mat-card class="goal-card" [ngClass]="{ 'goal-complete': g.savedAmount >= g.targetAmount }">
-      <div class="card-top">
-        <div>
-          <h3>{{ g.title }}</h3>
-          <span class="muted">Target Date: {{ g.targetDate | date: 'mediumDate' }}</span>
-        </div>
-        <button mat-icon-button color="primary" (click)="startEdit(g)" aria-label="Edit goal">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button mat-icon-button color="warn" (click)="deleteGoal(g.id!)" aria-label="Delete goal">
-          <mat-icon>delete</mat-icon>
-        </button>
+  <mat-card
+    class="goal-card"
+    [ngClass]="{
+          'goal-complete': g.targetAmount > 0 && g.savedAmount >= g.targetAmount,
+          'goal-overdue': isOverdue(g)
+        }"
+  >
+    <div class="card-top">
+      <div>
+        <h3>
+          {{ g.title }}
+          @if (isOverdue(g)) {
+          <span class="overdue-badge">DATE PASSED</span>
+          }
+        </h3>
+        <span class="muted">{{ g.type || 'Savings' }} • Target Date: {{ g.targetDate | date: 'mediumDate' }}</span>
       </div>
+      <button mat-icon-button color="primary" (click)="startEdit(g)" aria-label="Edit goal">
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button mat-icon-button color="warn" (click)="deleteGoal(g.id!)" aria-label="Delete goal">
+        <mat-icon>delete</mat-icon>
+      </button>
+    </div>
 
-      <div class="progress-info">
-        <span><strong>{{ g.savedAmount | currency }}</strong> saved of {{ g.targetAmount | currency }}</span>
-        <span>{{ getPercent(g) | number: '1.0-0' }}%</span>
-      </div>
+    <div class="progress-info">
+      <span><strong>{{ g.savedAmount | currency }}</strong> saved of {{ g.targetAmount | currency }}</span>
+      <span>{{ getPercent(g) | number: '1.0-0' }}%</span>
+    </div>
 
-      <mat-progress-bar mode="determinate" [value]="getPercent(g)" color="primary"></mat-progress-bar>
+    <mat-progress-bar
+      mode="determinate"
+      [value]="getPercent(g)"
+      [color]="isOverdue(g) ? 'warn' : 'primary'"
+    ></mat-progress-bar>
 
-      <div class="contrib-row">
-        <button mat-stroked-button color="primary" (click)="addContribution(g.id, 100)">+ $100</button>
-        <input #customAmt type="number" placeholder="Custom $" class="custom-input" />
-        <button mat-raised-button color="primary" (click)="addContribution(g.id, customAmt.value); customAmt.value = ''">
-          Add
-        </button>
-      </div>
-    </mat-card>
+    <div class="contrib-row">
+      <button mat-stroked-button color="primary" (click)="addContribution(g.id, 100)">+ $100</button>
+      <input #customAmt type="number" placeholder="Custom $" class="custom-input" />
+      <button mat-raised-button color="primary" (click)="addContribution(g.id, customAmt.value); customAmt.value = ''">
+        Add
+      </button>
+    </div>
+  </mat-card>
   }
 </div>
+}

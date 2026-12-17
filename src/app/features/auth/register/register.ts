@@ -1,6 +1,7 @@
 ﻿import { Component, OnInit } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../core/services/auth';
 
@@ -12,7 +13,8 @@ import { AuthService } from '../../../core/services/auth';
 })
 export class Register implements OnInit {
   registerForm!: FormGroup;
-  errorMessage = '';
+  // Async pipe in the template re-renders when this emits
+  errorMessage$ = new BehaviorSubject<string>('');
 
   constructor(
     private fb: FormBuilder,
@@ -41,13 +43,14 @@ export class Register implements OnInit {
 
   onSubmit(): void {
       if (this.registerForm.invalid) return;
+      this.errorMessage$.next('');
       const { fullName, email, password } = this.registerForm.value;
       this.authService.register(fullName, email, password).subscribe((res) => {
         if (res.success) {
           this.snackBar.open('Account created successfully!', 'Close', { duration: 2500 });
           this.router.navigate(['/dashboard']);
         } else {
-          this.errorMessage = res.message || 'Registration failed.';
+          this.errorMessage$.next(res.message || 'Registration failed.');
         }
       });
     }

@@ -1,6 +1,6 @@
-﻿import { Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, map, of, switchMap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, defer, from, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface User {
@@ -40,46 +40,67 @@ export class AuthService {
     return Object.entries(data).map(([key, val]) => ({ ...val, id: val.id ?? key }));
   }
 
+  // SHA-256 hex digest so plain passwords are never stored
+  private hash(password: string): Observable<string> {
+    const data = new TextEncoder().encode(password);
+    return from(crypto.subtle.digest('SHA-256', data)).pipe(
+      map((buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''))
+    );
+  }
+
+  // Save the session without the password
+  private startSession(user: User): void {
+    const { password, ...safe } = user;
+    localStorage.setItem('bw_user', JSON.stringify(safe));
+    this.currentUserSubject.next(safe);
+  }
+
   login(email: string, password: string): Observable<AuthResult> {
-    return this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
-      map((raw) => {
-        const users = this.toArray(raw);
-        const found = users.find((u) => u.email === email && u.password === password);
-        if (!found) {
-          return { success: false, message: 'Invalid email or password.' };
-        }
-        const normalized: User = { ...found, fullName: found.fullName || found.name };
-        localStorage.setItem('bw_user', JSON.stringify(normalized));
-        this.currentUserSubject.next(normalized);
-        return { success: true };
-      }),
+    // defer so hashing errors are caught below instead of thrown
+    return defer(() => this.hash(password)).pipe(
+      switchMap((hashed) =>
+        this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
+          map((raw) => {
+            const found = this.toArray(raw).find((u) => u.email === email);
+            if (!found) {
+              return { success: false, message: 'No account found with this email. Please sign up first.' };
+            }
+            if (found.password !== hashed) {
+              return { success: false, message: 'Incorrect password.' };
+            }
+            this.startSession({ ...found, fullName: found.fullName || found.name });
+            return { success: true };
+          })
+        )
+      ),
       catchError((err) => {
         console.error('Firebase login error:', err);
-        return of({ success: false, message: `Server error: ${err.status || 'Network failed'}` });
+        return of({ success: false, message: `Server error: ${err.status || err.message || 'Network failed'}` });
       })
     );
   }
 
   register(fullName: string, email: string, password: string): Observable<AuthResult> {
-    return this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
-      switchMap((raw) => {
-        const users = this.toArray(raw);
-        if (users.some((u) => u.email === email)) {
-          return of({ success: false, message: 'Email is already registered.' });
-        }
-        const newUser: User = { fullName, name: fullName, email, password };
-        return this.http.post<{ name: string }>(`${this.baseUrl}/users.json`, newUser).pipe(
-          map((res) => {
-            const created: User = { ...newUser, id: res.name };
-            localStorage.setItem('bw_user', JSON.stringify(created));
-            this.currentUserSubject.next(created);
-            return { success: true };
+    return defer(() => this.hash(password)).pipe(
+      switchMap((hashed) =>
+        this.http.get<Record<string, User> | User[] | null>(`${this.baseUrl}/users.json`).pipe(
+          switchMap((raw) => {
+            if (this.toArray(raw).some((u) => u.email === email)) {
+              return of({ success: false, message: 'Email is already registered.' });
+            }
+            const newUser: User = { fullName, name: fullName, email, password: hashed };
+            return this.http.post<{ name: string }>(`${this.baseUrl}/users.json`, newUser).pipe(
+              map((res) => {
+                this.startSession({ ...newUser, id: res.name });
+                return { success: true };
+              })
+            );
           })
-        );
-      }),
+        )
+      ),
       catchError((err) => {
         console.error('Firebase register error:', err);
-        return of({ success: false, message: `Server error: ${err.status || 'Network failed'}` });
+        return of({ success: false, message: `Server error: ${err.status || err.message || 'Network failed'}` });
       })
     );
   }

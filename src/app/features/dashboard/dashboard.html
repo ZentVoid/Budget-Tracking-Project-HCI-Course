@@ -13,19 +13,10 @@
     <mat-card-header>
       <mat-card-title>Income vs. Expenses</mat-card-title>
     </mat-card-header>
-    <mat-card-content class="chart-bars">
-      <div class="bar-row">
-        <span>Income ({{ data.totalIncome | currency }})</span>
-        <mat-progress-bar mode="determinate" value="100" color="primary"></mat-progress-bar>
-      </div>
-      <div class="bar-row">
-        <span>Expenses ({{ data.totalExpenses | currency }})</span>
-        <mat-progress-bar
-          mode="determinate"
-          [value]="data.totalIncome > 0 ? (data.totalExpenses / data.totalIncome) * 100 : 0"
-          color="warn">
-        </mat-progress-bar>
-      </div>
+    <mat-card-content>
+      <app-chart type="bar" [labels]="['Income', 'Expenses']"
+        [datasets]="[{ label: 'Amount', data: [data.totalIncome, data.totalExpenses], backgroundColor: ['#16a34a', '#dc2626'] }]">
+      </app-chart>
       <p class="net-balance" [ngStyle]="{ color: data.totalIncome - data.totalExpenses >= 0 ? '#16a34a' : '#dc2626' }">
         Net Balance: {{ data.totalIncome - data.totalExpenses | currency }}
       </p>
@@ -52,6 +43,15 @@
     </mat-card-content>
   </mat-card>
 </div>
+
+<mat-card class="section-card">
+  <mat-card-header>
+    <mat-card-title>Spending by Category</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <app-chart type="doughnut" [labels]="data.categoryLabels" [datasets]="[{ label: 'Spent', data: data.categoryTotals }]"></app-chart>
+  </mat-card-content>
+</mat-card>
 
 <mat-card class="section-card recent-card">
   <mat-card-header>

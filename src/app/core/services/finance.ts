@@ -1,13 +1,15 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, EMPTY } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, combineLatest, of } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { AuthService } from './auth';
 
 export interface BudgetItem {
   id: any;
   category: string;
   limit: number;
+  userId?: string;
 }
 
 export interface ExpenseItem {
@@ -18,6 +20,7 @@ export interface ExpenseItem {
   date: string;
   recurring: boolean;
   frequency?: string;
+  userId?: string;
 }
 
 export interface IncomeItem {
@@ -26,47 +29,123 @@ export interface IncomeItem {
   amount: number;
   date: string;
   notes?: string;
+  userId?: string;
 }
 
 export interface GoalItem {
   id: any;
   title: string;
+  type?: string;
   targetAmount: number;
   savedAmount: number;
   targetDate: string;
+  userId?: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
-export class FinanceService {
-  private readonly baseUrl = environment.apiUrl.replace(/\/+$/, '');
+// Firebase returns an object keyed by id (or an array); turn it into a list
+function toList<T>(raw: Record<string, T> | T[] | null): (T & { id: any })[] {
+  if (!raw) return [];
+  const entries = Array.isArray(raw) ? raw.map((v, i) => [i, v] as const) : Object.entries(raw);
+  return entries.filter(([, v]) => v).map(([k, v]) => ({ ...v, id: k }));
+}
 
-  private budgetsSubject = new BehaviorSubject<BudgetItem[]>([]);
-  private expensesSubject = new BehaviorSubject<ExpenseItem[]>([]);
-  private incomeSubject = new BehaviorSubject<IncomeItem[]>([]);
-  private goalsSubject = new BehaviorSubject<GoalItem[]>([]);
+// CRUD store for one Firebase collection, limited to the logged-in user's records
+class Store<T extends { id?: any; userId?: string }> {
+  private subject = new BehaviorSubject<T[]>([]);
+  items$ = this.subject.asObservable();
 
-  public budgets$ = this.budgetsSubject.asObservable();
-  public expenses$ = this.expensesSubject.asObservable();
-  public income$ = this.incomeSubject.asObservable();
-  public goals$ = this.goalsSubject.asObservable();
+  constructor(
+    private http: HttpClient,
+    private url: string,
+    private uid: () => string | undefined,
+    private newestFirst = false
+  ) {}
 
-  constructor(private http: HttpClient) {
-    this.refreshAll();
+  get value(): T[] {
+    return this.subject.value;
   }
 
-  private mapFirebaseList<T extends { id?: any }>(raw: Record<string, T> | T[] | null): T[] {
-    if (!raw) return [];
-    if (Array.isArray(raw)) {
-      return raw.reduce<T[]>((acc, item, idx) => {
-        if (item) {
-          acc.push({ ...item, id: item.id ?? idx });
-        }
-        return acc;
-      }, []);
+  load(): Observable<T[]> {
+    const uid = this.uid();
+    if (!uid) {
+      this.subject.next([]);
+      return of([]);
     }
-    return Object.entries(raw).map(([key, val]) => ({ ...val, id: key }));
+    return this.http.get<Record<string, T> | T[] | null>(`${this.url}.json`).pipe(
+      map((raw) => toList(raw).filter((i) => i.userId === uid) as unknown as T[]),
+      tap((list) => this.subject.next(list))
+    );
+  }
+
+  add(item: Omit<T, 'id'>): Observable<T> {
+    const body = { ...item, userId: this.uid() };
+    return this.http.post<{ name: string }>(`${this.url}.json`, body).pipe(
+      map((res) => ({ ...body, id: res.name }) as unknown as T),
+      tap((created) => this.subject.next(this.newestFirst ? [created, ...this.value] : [...this.value, created]))
+    );
+  }
+
+  update(item: T): Observable<T> {
+    const body = { ...item, userId: this.uid() };
+    return this.http.put<T>(`${this.url}/${item.id}.json`, body).pipe(
+      map(() => body),
+      tap((u) => this.subject.next(this.value.map((i) => (String(i.id) === String(u.id) ? u : i))))
+    );
+  }
+
+  remove(id: any): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}.json`).pipe(
+      tap(() => this.subject.next(this.value.filter((i) => String(i.id) !== String(id))))
+    );
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class FinanceService {
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private readonly baseUrl = environment.apiUrl.replace(/\/+$/, '');
+  private uid = () => (this.auth.currentUser?.id != null ? String(this.auth.currentUser.id) : undefined);
+
+  private budgetStore = new Store<BudgetItem>(this.http, `${this.baseUrl}/budgets`, this.uid);
+  private expenseStore = new Store<ExpenseItem>(this.http, `${this.baseUrl}/expenses`, this.uid, true);
+  private incomeStore = new Store<IncomeItem>(this.http, `${this.baseUrl}/income`, this.uid, true);
+  private goalStore = new Store<GoalItem>(this.http, `${this.baseUrl}/goals`, this.uid);
+
+  budgets$ = this.budgetStore.items$;
+  expenses$ = this.expenseStore.items$;
+  income$ = this.incomeStore.items$;
+  goals$ = this.goalStore.items$;
+
+  // Selected month as 'YYYY-MM' ('' means all time)
+  private monthSubject = new BehaviorSubject<string>(new Date().toISOString().slice(0, 7));
+  month$ = this.monthSubject.asObservable();
+
+  // Expenses and income limited to the selected month
+  monthExpenses$ = this.filterByMonth(this.expenses$);
+  monthIncome$ = this.filterByMonth(this.income$);
+
+  constructor() {
+    // Reload data whenever the user logs in or out
+    this.auth.currentUser$.subscribe(() => this.refreshAll());
+  }
+
+  private filterByMonth<T extends { date: string }>(source: Observable<T[]>): Observable<T[]> {
+    return combineLatest([source, this.month$]).pipe(
+      map(([list, month]) => list.filter((i) => !month || (i.date || '').startsWith(month)))
+    );
+  }
+
+  get budgetsSnapshot(): BudgetItem[] {
+    return this.budgetStore.value;
+  }
+
+  get month(): string {
+    return this.monthSubject.value;
+  }
+
+  setMonth(month: string): void {
+    this.monthSubject.next(month);
   }
 
   refreshAll(): void {
@@ -76,155 +155,35 @@ export class FinanceService {
     this.loadGoals().subscribe();
   }
 
-  loadBudgets(): Observable<BudgetItem[]> {
-    return this.http.get<Record<string, BudgetItem> | BudgetItem[] | null>(`${this.baseUrl}/budgets.json`).pipe(
-      map((raw) => this.mapFirebaseList(raw)),
-      tap((data) => this.budgetsSubject.next(data))
-    );
-  }
+  loadBudgets = () => this.budgetStore.load();
+  loadExpenses = () => this.expenseStore.load();
+  loadIncome = () => this.incomeStore.load();
+  loadGoals = () => this.goalStore.load();
 
-  loadExpenses(): Observable<ExpenseItem[]> {
-    return this.http.get<Record<string, ExpenseItem> | ExpenseItem[] | null>(`${this.baseUrl}/expenses.json`).pipe(
-      map((raw) => this.mapFirebaseList(raw)),
-      tap((data) => this.expensesSubject.next(data))
-    );
-  }
+  // Budgets
+  addBudget = (item: Omit<BudgetItem, 'id'>) => this.budgetStore.add(item);
+  updateBudget = (item: BudgetItem) => this.budgetStore.update(item);
+  deleteBudget = (id: any) => this.budgetStore.remove(id);
 
-  loadIncome(): Observable<IncomeItem[]> {
-    return this.http.get<Record<string, IncomeItem> | IncomeItem[] | null>(`${this.baseUrl}/income.json`).pipe(
-      map((raw) => this.mapFirebaseList(raw)),
-      tap((data) => this.incomeSubject.next(data))
-    );
-  }
+  // Expenses
+  addExpense = (item: Omit<ExpenseItem, 'id'>) => this.expenseStore.add(item);
+  updateExpense = (item: ExpenseItem) => this.expenseStore.update(item);
+  deleteExpense = (id: any) => this.expenseStore.remove(id);
 
-  loadGoals(): Observable<GoalItem[]> {
-    return this.http.get<Record<string, GoalItem> | GoalItem[] | null>(`${this.baseUrl}/goals.json`).pipe(
-      map((raw) => this.mapFirebaseList(raw)),
-      tap((data) => this.goalsSubject.next(data))
-    );
-  }
+  // Income
+  addIncome = (item: Omit<IncomeItem, 'id'>) => this.incomeStore.add(item);
+  updateIncome = (item: IncomeItem) => this.incomeStore.update(item);
+  deleteIncome = (id: any) => this.incomeStore.remove(id);
 
-  // ==================== BUDGETS ====================
-  addBudget(itemOrCategory: Omit<BudgetItem, 'id'> | string, limit?: number): Observable<BudgetItem> {
-    const payload =
-      typeof itemOrCategory === 'string'
-        ? { category: itemOrCategory, limit: Number(limit) }
-        : itemOrCategory;
+  // Goals
+  addGoal = (item: Omit<GoalItem, 'id'>) => this.goalStore.add(item);
+  updateGoal = (item: GoalItem) => this.goalStore.update(item);
+  deleteGoal = (id: any) => this.goalStore.remove(id);
 
-    return this.http.post<{ name: string }>(`${this.baseUrl}/budgets.json`, payload).pipe(
-      map((res) => ({ ...payload, id: res.name } as BudgetItem)),
-      tap((created) => this.budgetsSubject.next([...this.budgetsSubject.value, created]))
-    );
-  }
-
-  updateBudget(item: BudgetItem): Observable<BudgetItem> {
-    return this.http.put<BudgetItem>(`${this.baseUrl}/budgets/${item.id}.json`, item).pipe(
-      map(() => item),
-      tap((updated) => {
-        const list = this.budgetsSubject.value.map((b) => (String(b.id) === String(updated.id) ? updated : b));
-        this.budgetsSubject.next(list);
-      })
-    );
-  }
-
-  deleteBudget(id: any): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/budgets/${id}.json`).pipe(
-      tap(() => {
-        this.budgetsSubject.next(this.budgetsSubject.value.filter((b) => String(b.id) !== String(id)));
-      })
-    );
-  }
-
-  // ==================== EXPENSES ====================
-  addExpense(item: Omit<ExpenseItem, 'id'>): Observable<ExpenseItem> {
-    return this.http.post<{ name: string }>(`${this.baseUrl}/expenses.json`, item).pipe(
-      map((res) => ({ ...item, id: res.name } as ExpenseItem)),
-      tap((created) => this.expensesSubject.next([created, ...this.expensesSubject.value]))
-    );
-  }
-
-  updateExpense(item: ExpenseItem): Observable<ExpenseItem> {
-    return this.http.put<ExpenseItem>(`${this.baseUrl}/expenses/${item.id}.json`, item).pipe(
-      map(() => item),
-      tap((updated) => {
-        const list = this.expensesSubject.value.map((e) => (String(e.id) === String(updated.id) ? updated : e));
-        this.expensesSubject.next(list);
-      })
-    );
-  }
-
-  deleteExpense(id: any): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/expenses/${id}.json`).pipe(
-      tap(() => {
-        this.expensesSubject.next(this.expensesSubject.value.filter((e) => String(e.id) !== String(id)));
-      })
-    );
-  }
-
-  // ==================== INCOME ====================
-  addIncome(item: Omit<IncomeItem, 'id'>): Observable<IncomeItem> {
-    return this.http.post<{ name: string }>(`${this.baseUrl}/income.json`, item).pipe(
-      map((res) => ({ ...item, id: res.name } as IncomeItem)),
-      tap((created) => this.incomeSubject.next([created, ...this.incomeSubject.value]))
-    );
-  }
-
-  updateIncome(item: IncomeItem): Observable<IncomeItem> {
-    return this.http.put<IncomeItem>(`${this.baseUrl}/income/${item.id}.json`, item).pipe(
-      map(() => item),
-      tap((updated) => {
-        const list = this.incomeSubject.value.map((i) => (String(i.id) === String(updated.id) ? updated : i));
-        this.incomeSubject.next(list);
-      })
-    );
-  }
-
-  deleteIncome(id: any): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/income/${id}.json`).pipe(
-      tap(() => {
-        this.incomeSubject.next(this.incomeSubject.value.filter((i) => String(i.id) !== String(id)));
-      })
-    );
-  }
-
-  // ==================== GOALS ====================
-  addGoal(item: Omit<GoalItem, 'id'>): Observable<GoalItem> {
-    return this.http.post<{ name: string }>(`${this.baseUrl}/goals.json`, item).pipe(
-      map((res) => ({ ...item, id: res.name } as GoalItem)),
-      tap((created) => this.goalsSubject.next([...this.goalsSubject.value, created]))
-    );
-  }
-
-  updateGoal(item: GoalItem): Observable<GoalItem> {
-    return this.http.put<GoalItem>(`${this.baseUrl}/goals/${item.id}.json`, item).pipe(
-      map(() => item),
-      tap((updated) => {
-        const list = this.goalsSubject.value.map((g) => (String(g.id) === String(updated.id) ? updated : g));
-        this.goalsSubject.next(list);
-      })
-    );
-  }
-
-  contributeToGoal(goalOrId: GoalItem | any, amount: number): Observable<GoalItem> {
-    const goal =
-      typeof goalOrId === 'object' && goalOrId !== null
-        ? goalOrId
-        : this.goalsSubject.value.find((g) => String(g.id) === String(goalOrId));
-
-    if (!goal) return EMPTY;
-
-    const updatedGoal: GoalItem = {
-      ...goal,
-      savedAmount: Math.max(0, Number(goal.savedAmount) + Number(amount))
-    };
-    return this.updateGoal(updatedGoal);
-  }
-
-  deleteGoal(id: any): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/goals/${id}.json`).pipe(
-      tap(() => {
-        this.goalsSubject.next(this.goalsSubject.value.filter((g) => String(g.id) !== String(id)));
-      })
-    );
+  contributeToGoal(goal: GoalItem, amount: number): Observable<GoalItem> {
+    const current = this.goalStore.value.find((g) => String(g.id) === String(goal.id));
+    if (!current) return EMPTY;
+    const savedAmount = Math.max(0, Number(current.savedAmount) + Number(amount));
+    return this.updateGoal({ ...current, savedAmount });
   }
 }
