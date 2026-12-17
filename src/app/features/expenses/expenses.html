@@ -62,15 +62,47 @@
 <mat-card class="table-card">
   <div class="table-header">
     <h3>Expenses List</h3>
-    <mat-form-field appearance="outline" class="filter-field">
-      <mat-label>Filter Category</mat-label>
-      <mat-select [value]="selectedCategory" (selectionChange)="applyFilter($event.value)">
-        <mat-option value="All">All Categories</mat-option>
-        @for (cat of categories; track cat) {
-        <mat-option [value]="cat">{{ cat }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>Sort By</mat-label>
+        <mat-select [value]="sortBy" (selectionChange)="onSortChange($event.value)">
+          <mat-option value="date">Date</mat-option>
+          <mat-option value="amount">Price</mat-option>
+          <mat-option value="category">Category</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <button
+        mat-icon-button
+        type="button"
+        (click)="toggleSortDirection()"
+        [attr.aria-label]="sortDirection === 'asc' ? 'Sort descending' : 'Sort ascending'"
+        [title]="sortDirection === 'asc' ? 'Ascending (click for descending)' : 'Descending (click for ascending)'"
+      >
+        <mat-icon>{{ sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+      </button>
+
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>Filter Frequency</mat-label>
+        <mat-select [value]="selectedFrequency" (selectionChange)="applyFrequencyFilter($event.value)">
+          <mat-option value="All">All Frequencies</mat-option>
+          @for (f of frequencies; track f) {
+          <mat-option [value]="f">{{ f }}</mat-option>
+          }
+          <mat-option value="One-time">One-time</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>Filter Category</mat-label>
+        <mat-select [value]="selectedCategory" (selectionChange)="applyFilter($event.value)">
+          <mat-option value="All">All Categories</mat-option>
+          @for (cat of categories; track cat) {
+          <mat-option [value]="cat">{{ cat }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
   </div>
 
   <table mat-table [dataSource]="(filteredExpenses$ | async) ?? []" class="full-table">

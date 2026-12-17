@@ -19,7 +19,7 @@ export interface ExpenseItem {
   category: string;
   date: string;
   recurring: boolean;
-  frequency?: string;
+  frequency?: string; // 'daily' | 'weekly' | 'monthly'
   userId?: string;
 }
 
@@ -121,8 +121,17 @@ export class FinanceService {
   private monthSubject = new BehaviorSubject<string>(new Date().toISOString().slice(0, 7));
   month$ = this.monthSubject.asObservable();
 
-  // Expenses and income limited to the selected month
-  monthExpenses$ = this.filterByMonth(this.expenses$);
+  // Expenses visible in the selected month (unmodified objects for the Expenses page)
+  monthExpenses$ = combineLatest([this.expenses$, this.month$]).pipe(
+    map(([list, month]) => list.filter((i) => this.isExpenseVisibleInMonth(i, month)))
+  );
+
+  // Total effective expenses for the selected month (applies daily/weekly multipliers)
+  totalMonthExpenses$ = combineLatest([this.monthExpenses$, this.month$]).pipe(
+    map(([list, month]) => list.reduce((sum, i) => sum + this.getEffectiveExpenseAmount(i, month), 0))
+  );
+
+  // Income limited to the selected month
   monthIncome$ = this.filterByMonth(this.income$);
 
   constructor() {
@@ -134,6 +143,75 @@ export class FinanceService {
     return combineLatest([source, this.month$]).pipe(
       map(([list, month]) => list.filter((i) => !month || (i.date || '').startsWith(month)))
     );
+  }
+
+  private getDaysInMonth(yearMonth: string): number {
+    const [year, month] = yearMonth.split('-').map(Number);
+    return new Date(year, month, 0).getDate();
+  }
+
+  private getWeekOfMonth(day: number): number {
+    return Math.ceil(day / 7); // Days 1-7 = W1, 8-14 = W2, 15-21 = W3, 22-28 = W4, 29-31 = W5
+  }
+
+  private isRecurringFrequency(item: ExpenseItem): boolean {
+    if (!item.recurring) return false;
+    const freq = (item.frequency || '').toLowerCase();
+    return freq === 'daily' || freq === 'weekly' || freq === 'monthly';
+  }
+
+  isExpenseVisibleInMonth(item: ExpenseItem, selectedMonth: string): boolean {
+    if (!selectedMonth) return true;
+    const itemMonth = (item.date || '').slice(0, 7);
+    if (!itemMonth) return false;
+    return this.isRecurringFrequency(item) ? itemMonth <= selectedMonth : itemMonth === selectedMonth;
+  }
+
+  /**
+   * Calculates the effective amount for Budgets spent and Total Expenses
+   * without modifying the stored ExpenseItem displayed on the Expenses page.
+   * Uses inclusive counting (+ 1) so an expense added today counts once immediately.
+   */
+  getEffectiveExpenseAmount(item: ExpenseItem, selectedMonth: string = this.month): number {
+    const base = Number(item.amount) || 0;
+    const freq = item.recurring ? (item.frequency || '').toLowerCase() : '';
+
+    // One-time and monthly recurring expenses always count as 1x base amount
+    if (freq !== 'daily' && freq !== 'weekly') {
+      return base;
+    }
+
+    const itemDate = item.date || '';
+    const itemMonth = itemDate.slice(0, 7);
+    const creationDay = Number(itemDate.slice(8, 10)) || 1;
+
+    const now = new Date();
+    const todayMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const todayDay = now.getDate();
+
+    const targetMonth = selectedMonth || todayMonth;
+
+    // Before creation month or in a future month that hasn't started yet
+    if (targetMonth < itemMonth || targetMonth > todayMonth) {
+      return 0;
+    }
+
+    const startDay = itemMonth === targetMonth ? creationDay : 1;
+    const endDay = targetMonth === todayMonth ? todayDay : this.getDaysInMonth(targetMonth);
+
+    if (freq === 'daily') {
+      const daysElapsed = endDay < startDay ? 0 : endDay - startDay + 1;
+      return base * daysElapsed;
+    }
+
+    if (freq === 'weekly') {
+      const startWeek = this.getWeekOfMonth(startDay);
+      const endWeek = this.getWeekOfMonth(endDay);
+      const weeksElapsed = endWeek < startWeek ? 0 : endWeek - startWeek + 1;
+      return base * weeksElapsed;
+    }
+
+    return base;
   }
 
   get budgetsSnapshot(): BudgetItem[] {

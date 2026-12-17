@@ -40,17 +40,21 @@ export class Reports implements OnInit {
       this.financeService.monthExpenses$,
       this.financeService.budgets$,
       this.financeService.goals$,
+      this.financeService.month$,
     ]).pipe(
-      map(([income, expenses, budgets, goals]) => {
+      map(([income, expenses, budgets, goals, month]) => {
         const totalIncome = income.reduce((s, i) => s + Number(i.amount), 0);
-        const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount), 0);
+        const totalExpenses = expenses.reduce(
+          (s, e) => s + this.financeService.getEffectiveExpenseAmount(e, month),
+          0
+        );
         const netSavings = totalIncome - totalExpenses;
         const savingsRate = totalIncome > 0 ? netSavings / totalIncome : 0;
 
         const varianceRows: VarianceRow[] = budgets.map((b: BudgetItem) => {
           const actual = expenses
             .filter((e: ExpenseItem) => e.category === b.category)
-            .reduce((s, e) => s + Number(e.amount), 0);
+            .reduce((s, e) => s + this.financeService.getEffectiveExpenseAmount(e, month), 0);
           return {
             category: b.category,
             budgeted: Number(b.limit),
@@ -111,8 +115,12 @@ export class Reports implements OnInit {
       ])
     );
 
+    const month = this.financeService.month;
     const totalIncome = income.reduce((sum, i) => sum + Number(i.amount), 0);
-    const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+    const totalExpenses = expenses.reduce(
+      (sum, e) => sum + this.financeService.getEffectiveExpenseAmount(e, month),
+      0
+    );
     const netSavings = totalIncome - totalExpenses;
     const savingsRatePct = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 100) : 0;
     const today = new Date().toISOString().split('T')[0];
@@ -123,7 +131,7 @@ export class Reports implements OnInit {
             const limit = Number(b.limit);
             const spent = expenses
               .filter((e) => e.category === b.category)
-              .reduce((sum, e) => sum + Number(e.amount), 0);
+              .reduce((sum, e) => sum + this.financeService.getEffectiveExpenseAmount(e, month), 0);
             const variance = limit - spent;
             const pct = limit > 0 ? (spent / limit) * 100 : 0;
             const status = pct >= 100 ? 'Over Budget' : pct >= 80 ? 'Near Limit' : 'On Track';
@@ -211,7 +219,7 @@ export class Reports implements OnInit {
       <body>
         <div class="header">
           <h1>BudgetWise Financial Report</h1>
-          <p>Generated on ${today} • Period: ${this.financeService.month || 'All time'}</p>
+          <p>Generated on ${today} • Period: ${month || 'All time'}</p>
         </div>
 
         <div class="summary">

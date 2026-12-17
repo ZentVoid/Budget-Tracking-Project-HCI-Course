@@ -31,10 +31,14 @@ export class Dashboard implements OnInit {
       this.financeService.monthExpenses$,
       this.financeService.budgets$,
       this.financeService.goals$,
+      this.financeService.month$,
     ]).pipe(
-      map(([income, expenses, budgets, goals]) => {
+      map(([income, expenses, budgets, goals, month]) => {
         const totalIncome = income.reduce((sum, i) => sum + Number(i.amount), 0);
-        const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+        const totalExpenses = expenses.reduce(
+          (sum, e) => sum + this.financeService.getEffectiveExpenseAmount(e, month),
+          0
+        );
         const totalBudget = budgets.reduce((sum, b) => sum + Number(b.limit), 0);
         const remainingBudget = totalBudget - totalExpenses;
 
@@ -42,9 +46,12 @@ export class Dashboard implements OnInit {
         const totalTarget = goals.reduce((sum, g) => sum + Number(g.targetAmount), 0);
         const savingsPercent = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
 
-        // Spending per category for the chart
+        // Spending per category for the chart (uses effective recurring amounts)
         const byCategory = new Map<string, number>();
-        expenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + Number(e.amount)));
+        expenses.forEach((e) => {
+          const effective = this.financeService.getEffectiveExpenseAmount(e, month);
+          byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + effective);
+        });
 
         return {
           totalIncome,

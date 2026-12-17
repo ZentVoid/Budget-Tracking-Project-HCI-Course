@@ -36,7 +36,7 @@ export class Budgets implements OnInit {
   getSpent(category: string, expenses: ExpenseItem[]): number {
     return expenses
       .filter((e) => e.category === category)
-      .reduce((sum, e) => sum + Number(e.amount), 0);
+      .reduce((sum, e) => sum + this.financeService.getEffectiveExpenseAmount(e), 0);
   }
 
   getProgress(category: string, limit: number, expenses: ExpenseItem[]): number {
